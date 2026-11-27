@@ -32,16 +32,27 @@ pub predicate found_run(rows : FixedArray[Int], lo : Int, hi : Int) {
   }
 }
 
+lemma consecutive_at(rows : FixedArray[Int], lo : Int, hi : Int, i : Int) where {
+  proof_require: consecutive_rows(rows,lo,hi),
+  proof_require: lo <= i,
+  proof_require: i < hi,
+  proof_ensure: rows[i] == rows[lo] + i - lo,
+} {}
+
 lemma same_ending(rows : FixedArray[Int], a : Int, lo : Int, hi : Int) where {
   proof_require: maximal_run(rows, a, hi),
   proof_require: maximal_run(rows, lo, hi),
   proof_ensure: a == lo,
 } {
   if a < lo {
+    consecutive_at(rows,a,hi,lo)
+    consecutive_at(rows,a,hi,lo-1)
     proof_assert rows[lo] == rows[a] + lo - a
     proof_assert rows[lo - 1] == rows[a] + lo - 1 - a
   } else {
     if lo < a {
+      consecutive_at(rows,lo,hi,a)
+      consecutive_at(rows,lo,hi,a-1)
       proof_assert rows[a] == rows[lo] + a - lo
       proof_assert rows[a - 1] == rows[lo] + a - 1 - lo
     }
@@ -54,6 +65,8 @@ lemma no_inner_end(rows : FixedArray[Int], lo : Int, hi : Int, b : Int) where {
   proof_require: b < hi,
   proof_ensure: ends_run(rows, b) == false,
 } {
+  consecutive_at(rows,lo,hi,b)
+  consecutive_at(rows,lo,hi,b-1)
   proof_assert rows[b] == rows[lo] + b - lo
   proof_assert rows[b - 1] == rows[lo] + b - 1 - lo
 }

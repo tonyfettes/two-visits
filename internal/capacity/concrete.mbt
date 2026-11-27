@@ -45,3 +45,27 @@ pub fn whole_concrete_due(
 } {
   ()
 }
+
+///|
+/// Apply the rounded endpoint bound to a concrete pair of prefix sums.
+pub fn establish_spacing(
+  den : Int32,
+  budget : Int32,
+  width : Int32,
+  gap : Int32,
+  left_sum : Int32,
+  right_sum : Int32,
+  left : Int32,
+  right : Int32,
+) -> Unit where {
+  proof_require: 0 < den,
+  proof_require: 0 < budget,
+  proof_require: 0 <= gap,
+  proof_require: budget <= width * den,
+  proof_require: width * gap <= right_sum - left_sum,
+  proof_require: rounded_up(left, left_sum * den, budget),
+  proof_require: rounded_up(right, right_sum * den, budget),
+  proof_ensure: left <= right - gap,
+} {
+  ()
+}

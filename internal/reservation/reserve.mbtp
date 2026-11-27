@@ -3,6 +3,23 @@ pub predicate eligible_prefix(ds : FixedArray[Int], jobs : FixedArray[Int], n : 
     (0 <= jobs[i] && jobs[i] < ds.length() && i + 1 <= ds[jobs[i]])
 }
 
+pub predicate eligible_at(ds : FixedArray[Int], jobs : FixedArray[Int], i : Int) {
+  0 <= jobs[i] && jobs[i] < ds.length() && i+1 <= ds[jobs[i]]
+}
+
+pub predicate eligible_prefixes(ds : FixedArray[Int], jobs : FixedArray[Int]) {
+  ∀ m : Int, 0 <= m && m <= ds.length() → eligible_prefix(ds,jobs,m)
+}
+
+lemma assemble_prefixes(ds : FixedArray[Int], jobs : FixedArray[Int]) where {
+  proof_require: all_eligible(ds,jobs),
+  proof_ensure: eligible_prefixes(ds,jobs),
+} {}
+
+pub predicate all_eligible(ds : FixedArray[Int], jobs : FixedArray[Int]) {
+  ∀ i : Int, 0 <= i && i < ds.length() → eligible_at(ds,jobs,i)
+}
+
 pub predicate reserved_suffix(ds : FixedArray[Int], jobs : FixedArray[Int],
                           rows : FixedArray[Int], start : Int, n : Int) {
   rows.length() == n &&
@@ -15,7 +32,7 @@ pub predicate stopped_peeling(keys : FixedArray[Int], jobs : FixedArray[Int], co
   core > 0 → keys[jobs[core - 1]] < 2 * core - 1
 }
 
-predicate ends_at_deadline(ds : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], j : Int) {
+pub predicate ends_at_deadline(ds : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], j : Int) {
   ends_run(rows,j+1) → rows[j] == ds[jobs[j]]
 }
 
@@ -25,6 +42,34 @@ pub predicate canonical_suffix(ds : FixedArray[Int], jobs : FixedArray[Int], row
 }
 
 
-predicate ends_run(rows : FixedArray[Int], hi : Int) {
+pub predicate ends_run(rows : FixedArray[Int], hi : Int) {
   hi == rows.length() || rows[hi] - rows[hi-1] != 1
 }
+
+pub lemma last_row_deadline(ds : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], j : Int) where {
+  proof_require: canonical_suffix(ds,jobs,rows,0),
+  proof_require: 0 <= j,
+  proof_require: j < rows.length(),
+  proof_require: ends_run(rows,j+1),
+  proof_ensure: rows[j] == ds[jobs[j]],
+} {
+  proof_assert ends_at_deadline(ds,jobs,rows,j)
+}
+
+pub predicate ordered_pair(ds : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], i : Int, j : Int) {
+  canonical_suffix(ds,jobs,rows,0) && 0 <= i && i < j && j < rows.length() → rows[i] < rows[j]
+}
+
+lemma ordered_rows(ds : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], i : Int, j : Int) where {
+  proof_require: canonical_suffix(ds,jobs,rows,0),
+  proof_require: 0 <= i,
+  proof_require: i < j,
+  proof_require: j < rows.length(),
+  proof_ensure: rows[i] < rows[j],
+} {
+  proof_assert rows[i]+(j-i) <= rows[j]
+}
+
+lemma canonical_rows_ordered(ds : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], i : Int, j : Int) where {
+  proof_ensure: ordered_pair(ds,jobs,rows,i,j),
+} {}

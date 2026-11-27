@@ -29,13 +29,68 @@ lemma product_multiple(k : Int, d : Int) where {
   proof_assert (k * d) / d == k
 }
 
+// Substitute the positive exact quotient before multiplying a denominator.
+lemma scaled_factor(q : Int, d : Int, k : Int, factor : Int) where {
+  proof_require: 0 < d,
+  proof_require: k == d*q,
+  proof_ensure: k*factor == (q*factor)*d,
+} {
+  proof_assert (d*q)*factor == (q*factor)*d
+}
+
+lemma multiply_mono(a : Int, b : Int, c : Int) where {
+  proof_require: a <= b,
+  proof_require: 0 <= c,
+  proof_ensure: a*c <= b*c,
+} {
+  proof_assert 0 <= (b-a)*c
+  proof_assert b*c-a*c == (b-a)*c
+}
+
+lemma multiply_strict(a : Int, b : Int, c : Int) where {
+  proof_require: a < b,
+  proof_require: 0 < c,
+  proof_ensure: a*c < b*c,
+} {
+  proof_assert 0 < (b-a)*c
+  proof_assert b*c-a*c == (b-a)*c
+}
+
+lemma cancel_factor(q : Int, d : Int) where {
+  proof_require: 0 < d,
+  proof_require: 0 <= q,
+  proof_ensure: (q*d)/d == q,
+} {
+  proof_assert 0 <= q*d
+  proof_assert 0 <= (q*d)%d && (q*d)%d < d
+  proof_assert q*d == ((q*d)/d)*d + (q*d)%d
+  if (q*d)/d < q {
+    multiply_mono((q*d)/d+1,q,d)
+    proof_assert ((q*d)/d+1)*d == ((q*d)/d)*d+d
+  } else {
+    if q < (q*d)/d { multiply_strict(q,(q*d)/d,d) }
+  }
+}
+
+lemma rebuild_multiple(q : Int, d : Int, total : Int, quotient : Int) where {
+  proof_require: total == q*d,
+  proof_require: quotient == q,
+  proof_ensure: total == d*quotient,
+} {}
+
 lemma multiple_closed(total : Int, d : Int, factor : Int) where {
   proof_require: is_multiple(total, d),
   proof_require: 0 < factor,
   proof_ensure: is_multiple(total * factor, d),
 } {
+  proof_assert total == d * (total / d)
+  proof_assert 0 < d && 0 < total && 0 < total*factor
+  proof_assert 0 <= (total/d)*factor
+  scaled_factor(total/d,d,total,factor)
+  cancel_factor((total/d)*factor,d)
   proof_assert total * factor == ((total / d) * factor) * d
   proof_assert (total * factor) / d == (total / d) * factor
+  rebuild_multiple((total/d)*factor,d,total*factor,(total*factor)/d)
 }
 
 lemma common_den_next(ds : FixedArray[@natural.Nat], hi : Int, k : Int) where {
@@ -49,6 +104,13 @@ lemma common_den_next(ds : FixedArray[@natural.Nat], hi : Int, k : Int) where {
   proof_assert ∀ j : Int, 0 <= j && j < hi → is_multiple(k * @natural.value(ds[hi]), @natural.value(ds[j]))
 }
 
+lemma common_term(ds : FixedArray[@natural.Nat], n : Int, k : Int, i : Int) where {
+  proof_require: common_den(ds,n,k),
+  proof_require: 0 <= i,
+  proof_require: i < n,
+  proof_ensure: is_multiple(k,@natural.value(ds[i])),
+} {}
+
 lemma weight_step(ds : FixedArray[@natural.Nat], k : Int, i : Int) where {
   proof_require: 0 <= i,
   proof_ensure: weight_sum(ds, k, i + 1) == weight_sum(ds, k, i) + scaled_weight(ds, k, i),
@@ -60,7 +122,13 @@ lemma exact_quotient(k : Int, d : Int, q : Int) where {
   proof_require: k <= q * d,
   proof_ensure: q == k / d,
 } {
+  proof_assert 0 < d
   proof_assert k == (k / d) * d
+  if q < k/d {
+    multiply_strict(q,k/d,d)
+  } else {
+    if k/d < q { multiply_mono(k/d,q-1,d) }
+  }
 }
 
 pub predicate positive_prefix(ds : FixedArray[@natural.Nat], hi : Int) {
@@ -81,4 +149,39 @@ pub predicate validated_prefix(ds : FixedArray[@natural.Nat], keys : FixedArray[
 
 predicate zero_or_complete(ds : FixedArray[@natural.Nat], k : Int) {
   k < ds.length() → @natural.value(ds[k]) == 0
+}
+
+lemma complete_prefix(ds : FixedArray[@natural.Nat], keys : FixedArray[Int], cap : Int, n : Int) where {
+  proof_require: n == ds.length(),
+  proof_require: positive_prefix(ds,n),
+  proof_require: clipped(ds,keys,cap,n),
+  proof_ensure: validated_prefix(ds,keys,cap,n),
+} {
+  proof_assert zero_or_complete(ds,n)
+}
+
+lemma add_positive_deadline(ds : FixedArray[@natural.Nat], i : Int) where {
+  proof_require: positive_prefix(ds,i),
+  proof_require: 0 < @natural.value(ds[i]),
+  proof_ensure: positive_prefix(ds,i+1),
+} {}
+
+lemma store_preserves_clipping(ds : FixedArray[@natural.Nat], keys : FixedArray[Int], cap : Int, i : Int, key : Int, hi : Int) where {
+  proof_require: clipped(ds,keys,cap,hi),
+  proof_require: key == clip_value(@natural.value(ds[i]),cap),
+  proof_ensure: clipped(ds,@ops.after_store(keys,i,key),cap,hi),
+} {}
+
+lemma store_extends_clipping(ds : FixedArray[@natural.Nat], keys : FixedArray[Int], cap : Int, i : Int, key : Int) where {
+  proof_require: clipped(ds,keys,cap,i),
+  proof_require: key == clip_value(@natural.value(ds[i]),cap),
+  proof_ensure: clipped(ds,@ops.after_store(keys,i,key),cap,i+1),
+} {}
+
+lemma store_preserves_validation(ds : FixedArray[@natural.Nat], keys : FixedArray[Int], cap : Int, i : Int, key : Int, hi : Int) where {
+  proof_require: validated_prefix(ds,keys,cap,hi),
+  proof_require: key == clip_value(@natural.value(ds[i]),cap),
+  proof_ensure: validated_prefix(ds,@ops.after_store(keys,i,key),cap,hi),
+} {
+  store_preserves_clipping(ds,keys,cap,i,key,hi)
 }

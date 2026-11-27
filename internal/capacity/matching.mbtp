@@ -3,12 +3,53 @@ predicate sorted_days(a : FixedArray[Int]) {
   ∀ i : Int, ∀ j : Int, 0 <= i && i <= j && j < a.length() → a[i] <= a[j]
 }
 
+fn due_by(a : FixedArray[Int], u : Int) -> (Int) -> Bool { i => a[i] <= u }
+
 fn count_due(a : FixedArray[Int], u : Int) -> Int {
-  count_if(i => a[i] <= u, 0, a.length())
+  count_if(due_by(a,u),0,a.length())
 }
 
 predicate prefix_capacity(free : FixedArray[Int], cuts : FixedArray[Int]) {
   ∀ u : Int, count_due(cuts, u) <= count_due(free, u)
+}
+
+predicate timely_step(p : (Int) -> Bool, n : Int) {
+  0 < n && p(n-1) → count_if(p,0,n) == count_if(p,0,n-1)+1
+}
+lemma append_timely(p : (Int) -> Bool, n : Int) where {
+  proof_ensure: timely_step(p,n),
+} {}
+
+lemma ordered_before_cutoff(a : FixedArray[Int], i : Int, j : Int, u : Int) where {
+  proof_require: sorted_days(a),
+  proof_require: 0 <= i,
+  proof_require: i <= j,
+  proof_require: j < a.length(),
+  proof_require: a[j] <= u,
+  proof_ensure: a[i] <= u,
+} {
+  proof_assert a[i] <= a[j]
+}
+
+// In sorted order, every entry up to a timely entry is timely.
+lemma due_through(a : FixedArray[Int], j : Int, u : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: sorted_days(a),
+  proof_require: 0 <= n,
+  proof_require: n <= j+1,
+  proof_require: j < a.length(),
+  proof_require: a[j] <= u,
+  proof_ensure: count_if(due_by(a,u),0,n) == n,
+} {
+  if n > 0 {
+    due_through(a,j,u,n-1)
+    proof_assert 0 <= n-1 && n-1 <= j
+    ordered_before_cutoff(a,n-1,j,u)
+    proof_assert a[n-1] <= u
+    proof_assert due_by(a,u)(n-1)
+    proof_assert timely_step(due_by(a,u),n)
+    proof_assert count_if(due_by(a,u),0,n) == count_if(due_by(a,u),0,n-1)+1
+  }
 }
 
 lemma enough_due(a : FixedArray[Int], j : Int, u : Int) where {
@@ -18,8 +59,27 @@ lemma enough_due(a : FixedArray[Int], j : Int, u : Int) where {
   proof_require: a[j] <= u,
   proof_ensure: j < count_due(a, u),
 } {
-  proof_assert ∀ i : Int, 0 <= i && i < j + 1 → a[i] <= u
-  proof_assert count_if(i => a[i] <= u, 0, j + 1) == j + 1
+  due_through(a,j,u,j+1)
+  proof_assert count_if(due_by(a,u),0,j+1) <= count_if(due_by(a,u),0,a.length())
+}
+
+// Once an entry exceeds u, extending the prefix cannot increase its due count.
+lemma none_due_after(a : FixedArray[Int], j : Int, u : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: sorted_days(a),
+  proof_require: 0 <= j,
+  proof_require: j <= n,
+  proof_require: n <= a.length(),
+  proof_require: u < a[j],
+  proof_ensure: count_if(due_by(a,u),0,n) == count_if(due_by(a,u),0,j),
+} {
+  if n > j {
+    none_due_after(a,j,u,n-1)
+    proof_assert j <= n-1 && n-1 < a.length()
+    proof_assert a[j] <= a[n-1] && u < a[n-1]
+    proof_assert !due_by(a,u)(n-1)
+    proof_assert count_if(due_by(a,u),0,n) == count_if(due_by(a,u),0,n-1)
+  }
 }
 
 lemma too_few_free(a : FixedArray[Int], j : Int, u : Int) where {
@@ -29,9 +89,8 @@ lemma too_few_free(a : FixedArray[Int], j : Int, u : Int) where {
   proof_require: u < a[j],
   proof_ensure: count_due(a, u) <= j,
 } {
-  proof_assert ∀ i : Int, j <= i && i < a.length() → u < a[i]
-  proof_assert count_if(i => a[i] <= u, j, a.length()) == 0
-  proof_assert count_due(a, u) == count_if(i => a[i] <= u, 0, j)
+  none_due_after(a,j,u,a.length())
+  proof_assert count_if(due_by(a,u),0,j) <= j
 }
 
 lemma match_by_rank(free : FixedArray[Int], cuts : FixedArray[Int], j : Int) where {

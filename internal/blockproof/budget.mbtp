@@ -1,22 +1,113 @@
 lemma deadline_terms(ds : FixedArray[Int], last : Int, den : Int, i : Int) where {
-  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: @geometry.admissible(ds,last,den),
   proof_require: 0 <= i,
   proof_require: i < ds.length(),
   proof_ensure: 0 < ds[i],
   proof_ensure: ds[i] <= last,
-  proof_ensure: den == ds[i]*@heavy.weight(ds,den,i),
-  proof_ensure: 0 < @heavy.weight(ds,den,i),
+  proof_ensure: den == ds[i]*@geometry.weight(ds,den,i),
+  proof_ensure: 0 < @geometry.weight(ds,den,i),
 } {
   proof_assert ds.length() <= last
   proof_assert last-ds.length()+i+1 <= ds[i] && ds[i] <= last
-  proof_assert den == ds[i]*@heavy.weight(ds,den,i)
+  proof_assert den == ds[i]*@geometry.weight(ds,den,i)
 }
 
 lemma active_budget(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment) where {
-  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: @geometry.admissible(ds,last,den),
   proof_require: @heavy.assignment_valid(ds,last,den,a),
   proof_require: 0 < a.large,
-  proof_ensure: 0 < block_budget(a),
+  proof_ensure: 0 < @natural.value(a.budget),
 } {
   @heavy.establish_positive_budget(ds,last,den,a)
 }
+
+
+#proof_import("int.Int")
+predicate exact(x : Int,y : Int) = "(=)"
+
+lemma exact_value(x : Int,y : Int) where {
+  proof_require: x == y,
+  proof_ensure: exact(x,y),
+} {}
+
+lemma measurement(ds : FixedArray[Int],last : Int,den : Int,a : @heavy.Assignment) where {
+  proof_require: @heavy.assignment_valid(ds,last,den,a),
+  proof_ensure: @natural.value(a.budget) == last*@natural.value(a.weight) - ds.length()*den,
+  proof_ensure: @natural.value(a.weight) == @geometry.weights(ds,den,ds.length()),
+  proof_ensure: ds.length()*den <= last*@natural.value(a.weight),
+  proof_ensure: a.ranks.length() == ds.length(),
+  proof_ensure: 0 <= a.large,
+  proof_ensure: a.large <= ds.length(),
+} {
+  proof_assert @heavy.measured(ds,last,den,a.weight,a.budget)
+  proof_assert 0 <= @natural.value(a.budget)
+}
+
+lemma prove_rank_table(ds : FixedArray[Int],last : Int,ranks : FixedArray[Int]) where {
+  proof_require: @geometry.distinct(ranks,ds.length()),
+  proof_require: @geometry.fits(ds,last,ranks,ds.length()),
+  proof_ensure: @tally.row_ranks(i => ranks[i],ds.length()),
+} {
+  proof_assert @tally.distinct_ranks(i => ranks[i],ds.length())
+  proof_assert ∀ i : Int, 0 <= i && i < ds.length() → 1 <= ranks[i] && ranks[i] <= ds.length()
+}
+
+lemma prefix_nonnegative(ds : FixedArray[Int],last : Int,den : Int,n : Int) where {
+  proof_require: @geometry.admissible(ds,last,den),
+  proof_require: 0 <= n,
+  proof_require: n <= ds.length(),
+  proof_ensure: 0 <= @geometry.gap_sum(ds,last,n),
+} {
+  @geometry.establish_nonnegative_gap(ds,last,den,n)
+}
+
+lemma scaled_nonnegative_at(ds : FixedArray[Int],last : Int,den : Int,i : Int) where {
+  proof_require: @geometry.admissible(ds,last,den),
+  proof_require: 0 <= i,
+  proof_require: i < ds.length(),
+  proof_ensure: 0 <= scaled_prefix(ds,last,den,i),
+} {
+  prefix_nonnegative(ds,last,den,i+1)
+  proof_assert 0 < den
+  proof_assert @geometry.scale_order(0,@geometry.gap_sum(ds,last,i+1),den)
+  proof_assert 0 <= den*@geometry.gap_sum(ds,last,i+1)
+  proof_assert exact(scaled_prefix(ds,last,den,i),den*@geometry.gap_sum(ds,last,i+1))
+}
+
+// Multiply the prefix and rounding inequalities by den and weight, respectively.
+// Their middle terms agree. A positive budget can then be cancelled.
+predicate paid_prefix(n : Int, den : Int, b : Int, w : Int, s : Int, e : Int) {
+  0 < den && 0 < b && 0 < w && n*b <= s*w && den*s <= e*b → n*den <= e*w
+}
+
+lemma prefix_pays(n : Int, den : Int, b : Int, w : Int, s : Int, e : Int) where {
+  proof_ensure: paid_prefix(n,den,b,w,s,e),
+} {
+  if 0 < den && 0 < b && 0 < w && n*b <= s*w && den*s <= e*b {
+    proof_assert @geometry.scale_order(n*b,s*w,den)
+    proof_assert @geometry.scale_order(den*s,e*b,w)
+    proof_assert (n*b)*den <= (s*w)*den && (den*s)*w <= (e*b)*w
+    proof_assert (n*b)*den == (n*den)*b && (s*w)*den == (den*s)*w && (e*b)*w == (e*w)*b
+    proof_assert (n*den)*b <= (e*w)*b
+    if e*w < n*den {
+      proof_assert e*w+1 <= n*den
+      proof_assert @geometry.scale_order(e*w+1,n*den,b)
+      proof_assert (e*w+1)*b == (e*w)*b+b
+    }
+  }
+}
+
+
+predicate agrees(x : Int,y : Int) { exact(x,y) }
+
+lemma positive_lower(x : Int,y : Int) where {
+  proof_require: 0 < x,
+  proof_require: x <= y,
+  proof_ensure: 0 < y,
+} {}
+
+predicate positive_above(x : Int,y : Int) { 0 < x && x <= y → 0 < y }
+
+lemma positive_bounds(x : Int,y : Int) where {
+  proof_ensure: positive_above(x,y),
+} { if 0 < x && x <= y { positive_lower(x,y) } }

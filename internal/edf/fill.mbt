@@ -18,6 +18,9 @@ fn compute_cutoffs(
   },
   proof_ensure: result => @order.bounded_keys(result, 2 * rows.length()),
 } {
+  proof_assert valid_rows(ds, skeleton, rows)
+  proof_assert rows.length() <= ds.length() && ds.length() <= 1073741823
+  proof_assert 2 * rows.length() <= skeleton.length()
   let count = @ops.length(m, rows, m[0])
   let horizon = @ops.mul(m, 2, count, m[0])
   let size = @ops.length(m, rows, m[0])
@@ -27,16 +30,29 @@ fn compute_cutoffs(
   for i in 0..<limit {
     @ops.charge(m, 2, m[0]) // Range check and increment.
     let p = @ops.get(m, rows, i, m[0])
+    proof_assert 1 <= p && p <= horizon && horizon <= 2147483646
     let index = @ops.sub(m, p, 1, m[0])
+    proof_assert 0 <= index && index < skeleton.length()
     let job = @ops.get(m, skeleton, index, m[0])
+    proof_assert job == skeleton[rows[i] - 1]
+    proof_assert 0 <= skeleton[rows[i] - 1] &&
+      skeleton[rows[i] - 1] < ds.length()
+    proof_assert rows[i] <= ds[skeleton[rows[i] - 1]]
     let d = @ops.get(m, ds, job, m[0])
+    proof_assert p <= d
     let remaining = @ops.sub(m, horizon, p, m[0])
+    proof_assert 0 <= remaining && remaining == horizon - p
     let cutoff_day = if @ops.ge(m, d, remaining, m[0]) {
       horizon
     } else {
+      proof_assert 0 <= p + d && p + d <= horizon
       @ops.add(m, p, d, m[0])
     }
     @ops.charge(m, 2, m[0]) // Checked store.
+    proof_assert cutoff_day == capped(p, d, horizon)
+    proof_assert d == ds[skeleton[rows[i] - 1]]
+    proof_assert horizon == 2 * rows.length()
+    proof_assert cutoff(ds, skeleton, rows, i) == capped(p, d, horizon)
     cuts[i] = cutoff_day
     proof_assert cuts[i] == cutoff(ds, skeleton, rows, i)
     proof_assert matches_cuts(ds, skeleton, rows, cuts, i)

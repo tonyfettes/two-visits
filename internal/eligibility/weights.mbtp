@@ -5,8 +5,12 @@ fn selected(keys : FixedArray[Int], k : Int, m : Int, i : Int) -> Int {
   if @order.rank(keys, i) < m { @density.weight(keys, k, i) } else { 0 }
 }
 
+fn weights_in_order(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int) -> (Int) -> Int {
+  i => @density.weight(keys,k,jobs[i])
+}
+
 pub fn prefix_weight(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int, m : Int) -> Int {
-  sum(i => @density.weight(keys, k, jobs[i]), 0, m)
+  sum(weights_in_order(keys,jobs,k), 0, m)
 }
 
 pub fn interval_weight(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int, lo : Int, hi : Int) -> Int {
@@ -14,11 +18,25 @@ pub fn interval_weight(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int, 
 }
 
 
+fn selected_weights(keys : FixedArray[Int], k : Int, m : Int) -> (Int) -> Int {
+  i => selected(keys,k,m,i)
+}
+
 fn selected_sum(keys : FixedArray[Int], k : Int, m : Int, lo : Int, hi : Int) -> Int {
-  sum(i => selected(keys, k, m, i), lo, hi)
+  sum(selected_weights(keys,k,m), lo, hi)
 }
 
 predicate outside(lo : Int, hi : Int, j : Int) { j < lo || hi <= j }
+
+lemma other_rank(keys : FixedArray[Int], jobs : FixedArray[Int], i : Int, m : Int) where {
+  proof_require: @order.ranked_order(keys,jobs,keys.length()),
+  proof_require: 0 <= i,
+  proof_require: i < keys.length(),
+  proof_require: jobs[m] != i,
+  proof_ensure: @order.rank(keys,i) != m,
+} {
+  proof_assert jobs[@order.rank(keys,i)] == i
+}
 
 fn width(lo : Int, hi : Int) -> Int { hi - lo }
 
@@ -33,9 +51,12 @@ lemma selected_part(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int, m :
   proof_require: outside(lo,hi,jobs[m]),
   proof_ensure: selected_sum(keys, k, m + 1, lo, hi) == selected_sum(keys, k, m, lo, hi),
 } {
+  proof_assert ∀ i : Int, lo <= i && i < hi → i != jobs[m]
   proof_assert ∀ i : Int, lo <= i && i < hi → @order.rank(keys, i) != m
   if hi > lo {
     selected_part(keys,jobs,k,m,lo,hi-1)
+    other_rank(keys,jobs,hi-1,m)
+    proof_assert (@order.rank(keys,hi-1) < m+1) == (@order.rank(keys,hi-1) < m)
     proof_assert selected(keys,k,m+1,hi-1) == selected(keys,k,m,hi-1)
     proof_assert selected_sum(keys,k,m+1,lo,hi) == selected_sum(keys,k,m+1,lo,hi-1) + selected(keys,k,m+1,hi-1)
     proof_assert selected_sum(keys,k,m,lo,hi) == selected_sum(keys,k,m,lo,hi-1) + selected(keys,k,m,hi-1)
@@ -54,8 +75,8 @@ lemma selection_step(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int, m 
   proof_require: @order.positions(keys, jobs),
   proof_require: 0 <= m,
   proof_require: m < keys.length(),
-  proof_ensure: sum(i => selected(keys, k, m + 1, i), 0, keys.length()) ==
-    sum(i => selected(keys, k, m, i), 0, keys.length()) + @density.weight(keys, k, jobs[m]),
+  proof_ensure: selected_sum(keys,k,m + 1,0,keys.length()) ==
+    selected_sum(keys,k,m,0,keys.length()) + @density.weight(keys, k, jobs[m]),
 } {
   proof_assert ∀ i : Int, 0 <= i && i < keys.length() && i != jobs[m] →
     @order.rank(keys, i) != m
@@ -67,8 +88,22 @@ lemma selection_step(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int, m 
   selected_part(keys,jobs,k,m,jobs[m]+1,keys.length())
   split_selected(keys,k,m,jobs[m])
   split_selected(keys,k,m+1,jobs[m])
-  proof_assert sum(i => selected(keys, k, m + 1, i), 0, keys.length()) + selected(keys, k, m, jobs[m]) ==
-    sum(i => selected(keys, k, m, i), 0, keys.length()) + selected(keys, k, m + 1, jobs[m])
+  proof_assert selected_sum(keys,k,m + 1,0,keys.length()) + selected(keys, k, m, jobs[m]) ==
+    selected_sum(keys,k,m,0,keys.length()) + selected(keys, k, m + 1, jobs[m])
+}
+
+lemma empty_selection(keys : FixedArray[Int], k : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: 0 <= n,
+  proof_require: n <= keys.length(),
+  proof_ensure: selected_sum(keys,k,0,0,n) == 0,
+} {
+  if n > 0 {
+    empty_selection(keys,k,n-1)
+    proof_assert 0 <= @order.rank(keys,n-1)
+    proof_assert selected(keys,k,0,n-1) == 0
+    proof_assert selected_sum(keys,k,0,0,n) == selected_sum(keys,k,0,0,n-1)+selected(keys,k,0,n-1)
+  }
 }
 
 lemma prefix_selected(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int, m : Int) where {
@@ -77,14 +112,15 @@ lemma prefix_selected(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int, m
   proof_require: @order.positions(keys, jobs),
   proof_require: 0 <= m,
   proof_require: m <= keys.length(),
-  proof_ensure: prefix_weight(keys, jobs, k, m) == sum(i => selected(keys, k, m, i), 0, keys.length()),
+  proof_ensure: prefix_weight(keys, jobs, k, m) == selected_sum(keys,k,m,0,keys.length()),
 } {
   if m > 0 {
     prefix_selected(keys, jobs, k, m - 1)
     selection_step(keys, jobs, k, m - 1)
     proof_assert prefix_weight(keys, jobs, k, m) == prefix_weight(keys, jobs, k, m - 1) + @density.weight(keys, k, jobs[m - 1])
   } else {
-    proof_assert ∀ i : Int, 0 <= i && i < keys.length() → selected(keys, k, 0, i) == 0
+    empty_selection(keys,k,keys.length())
+    proof_assert m == 0 && prefix_weight(keys,jobs,k,0) == 0
   }
 }
 
@@ -114,7 +150,30 @@ lemma prefix_budget(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int, m :
   prefix_selected(keys, jobs, k, m)
   selection_bound(keys,k,m,keys.length())
   proof_assert ∀ i : Int, 0 <= i && i < keys.length() → selected(keys, k, m, i) <= @density.weight(keys, k, i)
-  proof_assert sum(i => selected(keys, k, m, i), 0, keys.length()) <= @density.key_weight_sum(keys, k, keys.length())
+  proof_assert selected_sum(keys,k,m,0,keys.length()) <= @density.key_weight_sum(keys, k, keys.length())
+}
+
+// Expose the scalar inequalities before substituting array lookups and sums.
+predicate scaled_order(a : Int, b : Int, factor : Int) {
+  a <= b && 0 <= factor → a*factor <= b*factor
+}
+
+lemma multiply_order(a : Int, b : Int, factor : Int) where {
+  proof_ensure: scaled_order(a,b,factor),
+} {}
+
+predicate cancel_scale(a : Int, b : Int, factor : Int) {
+  0 < factor && a*factor <= b*factor → a <= b
+}
+
+lemma cancel_positive(a : Int, b : Int, factor : Int) where {
+  proof_ensure: cancel_scale(a,b,factor),
+} {
+  if factor > 0 && b < a {
+    proof_assert 0 < (a-b)*factor
+    proof_assert a*factor-b*factor == (a-b)*factor
+    proof_assert b*factor < a*factor
+  }
 }
 
 lemma each_weight(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int, j : Int, i : Int) where {
@@ -128,10 +187,13 @@ lemma each_weight(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int, j : I
   proof_ensure: k <= keys[jobs[j]] * @density.weight(keys, k, jobs[i]),
 } {
   proof_assert keys[jobs[i]] <= keys[jobs[j]]
+  proof_assert 0 <= jobs[i] && jobs[i] < keys.length()
+  proof_assert keys[jobs[i]] < 2*keys.length()
+  proof_assert @density.exact_core_key(keys[jobs[i]],2*keys.length(),k)
   proof_assert @density.is_multiple(k, keys[jobs[i]])
   proof_assert k == keys[jobs[i]] * @density.weight(keys, k, jobs[i])
   proof_assert 0 <= @density.weight(keys, k, jobs[i])
-  proof_assert 0 <= (keys[jobs[j]] - keys[jobs[i]]) * @density.weight(keys, k, jobs[i])
+  proof_assert scaled_order(keys[jobs[i]],keys[jobs[j]],@density.weight(keys,k,jobs[i]))
 }
 
 predicate distributes(c : Int, a : Int, b : Int, total : Int) {
@@ -163,7 +225,9 @@ lemma prefix_load(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int, j : I
     proof_assert keys[jobs[j]] * prefix_weight(keys,jobs,k,m) == keys[jobs[j]] * prefix_weight(keys,jobs,k,m-1) + keys[jobs[j]] * @density.weight(keys,k,jobs[m-1])
     proof_assert m*k <= keys[jobs[j]] * prefix_weight(keys,jobs,k,m)
   } else {
+    proof_assert m == 0
     proof_assert prefix_weight(keys,jobs,k,0) == 0
+    proof_assert m*k == 0 && keys[jobs[j]]*prefix_weight(keys,jobs,k,m) == 0
   }
 }
 
@@ -181,7 +245,14 @@ lemma sorted_deadline(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int, j
     prefix_load(keys, jobs, k, j, j + 1)
     prefix_budget(keys, jobs, k, j + 1)
     proof_assert (j+1)*k <= keys[jobs[j]]*prefix_weight(keys,jobs,k,j+1)
+    proof_assert 0 <= jobs[j] && jobs[j] < keys.length()
+    proof_assert 0 <= keys[jobs[j]]
+    proof_assert scaled_order(prefix_weight(keys,jobs,k,j+1),k,keys[jobs[j]])
+    proof_assert prefix_weight(keys,jobs,k,j+1)*keys[jobs[j]] == keys[jobs[j]]*prefix_weight(keys,jobs,k,j+1)
     proof_assert keys[jobs[j]] * prefix_weight(keys, jobs, k, j + 1) <= keys[jobs[j]] * k
     proof_assert (j+1)*k <= keys[jobs[j]]*k
+    proof_assert cancel_scale(j+1,keys[jobs[j]],k)
+  } else {
+    proof_assert j+1 <= keys.length() && keys.length() <= 2*keys.length()
   }
 }

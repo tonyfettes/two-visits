@@ -49,6 +49,9 @@ lemma restore_prefix(raw : FixedArray[@natural.Nat], ds : FixedArray[Int], word 
 } {
   if hi > 0 {
     restore_prefix(raw,ds,word,hi-1)
+    proof_assert @density.clipped(raw,ds,2*raw.length(),raw.length())
+    proof_assert ds[hi-1] == @density.clip_value(@natural.value(raw[hi-1]),2*raw.length())
+    proof_assert @density.clip_value(@natural.value(raw[hi-1]),2*raw.length()) <= @natural.value(raw[hi-1])
     proof_assert ds[hi-1] <= @natural.value(raw[hi-1])
     @edf.establish_job(ds,word,hi-1)
     restore_deadline(ds,raw[hi-1],word,hi-1)

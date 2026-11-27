@@ -2,11 +2,7 @@
 package "tonyfettes/two-visits/internal/blockproof/jobwitness"
 
 // Values
-pub fn allowed_choice(Int32, FixedArray[Int32], (Int32) -> Int32, Int32) -> Bool
-
 pub fn bad_job(Int32, Int32, Int32, Int32, Int32, FixedArray[Int32], (Int32) -> Int32, (Int32) -> Int32, Int32) -> Bool
-
-pub fn bounded_job_gap(Int32, Int32, (Int32) -> Int32, Int32) -> Bool
 
 pub fn detects_failure(Int32, Int32, Int32, Int32, Int32, FixedArray[Int32], (Int32) -> Int32, (Int32) -> Int32) -> Bool
 
@@ -15,10 +11,6 @@ pub fn exhibit_failed_job(Int32, Int32, Int32, Int32, Int32, FixedArray[Int32], 
 pub fn failed_job(Int32, Int32, Int32, Int32, Int32, FixedArray[Int32], (Int32) -> Int32, (Int32) -> Int32) -> Int32
 
 pub fn invalid_placements(Int32, Int32, Int32, Int32, Int32, FixedArray[Int32], (Int32) -> Int32, (Int32) -> Int32) -> Bool
-
-pub fn job_placed(Int32, Int32, Int32, Int32, Int32, FixedArray[Int32], (Int32) -> Int32, (Int32) -> Int32, Int32) -> Bool
-
-pub fn ranks_fit(FixedArray[Int32], Int32, Int32) -> Bool
 
 // Errors
 

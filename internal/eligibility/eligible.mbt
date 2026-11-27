@@ -31,5 +31,16 @@ pub fn sort_jobs(
 } {
   let n = @ops.length(m, keys, m[0])
   let last = @ops.mul(m, 2, n, m[0])
-  @order.sort_indices_by_day(keys, last, m, m[0])
+  let jobs = @order.sort_indices_by_day(keys, last, m, m[0])
+  proof_assert @order.positions(keys, jobs)
+  proof_assert jobs.length() == keys.length()
+  proof_assert ∀ i : Int32,
+    0 <= i && i < jobs.length() → 0 <= jobs[i] && jobs[i] < keys.length()
+  proof_assert ∀ i : Int32,
+    0 <= i && i < keys.length() → i + 1 <= keys[jobs[i]]
+  proof_assert ∀ i : Int32,
+    0 <= i && i < keys.length() → @reservation.eligible_at(keys, jobs, i)
+  proof_assert @reservation.all_eligible(keys, jobs)
+  proof_assert @reservation.eligible_prefixes(keys, jobs)
+  jobs
 }

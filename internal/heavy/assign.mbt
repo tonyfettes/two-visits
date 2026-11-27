@@ -37,7 +37,10 @@ fn scaled_weight(
 } {
   let d = @ops.nat_from_int(meter, deadline, before)
   proof_assert @natural.value(d) == deadline
+  proof_assert integer_equality(@natural.value(d), deadline)
   let q = @ops.nat_ceil_div(meter, scale, d, meter[0])
+  proof_assert (@natural.value(q) - 1) * @natural.value(d) <
+    @natural.value(scale)
   proof_assert (@natural.value(q) - 1) * deadline < @natural.value(scale)
   proof_assert @natural.value(scale) <= @natural.value(q) * deadline
   q
@@ -114,9 +117,17 @@ fn surplus(
   },
 } {
   let last_day = @ops.nat_from_int(meter, last, before)
+  proof_assert @natural.value(last_day) == last
+  proof_assert integer_equality(@natural.value(last_day), last)
   let paid = @ops.nat_multiply(meter, last_day, w, meter[0])
+  proof_assert @natural.value(paid) ==
+    @natural.value(last_day) * @natural.value(w)
   let size = @ops.nat_from_int(meter, m, meter[0])
+  proof_assert @natural.value(size) == m
+  proof_assert integer_equality(@natural.value(size), m)
   let baseline = @ops.nat_multiply(meter, size, k, meter[0])
+  proof_assert @natural.value(baseline) ==
+    @natural.value(size) * @natural.value(k)
   proof_assert @natural.value(paid) == last * @natural.value(w)
   proof_assert @natural.value(baseline) == m * @natural.value(k)
   @ops.nat_subtract(meter, paid, baseline, meter[0])
@@ -169,9 +180,22 @@ fn measure_block(
       ds.length(),
     )
   let n = @ops.length(meter, ds, meter[0])
+  proof_assert @geometry.gap_budget(
+      ds,
+      input.last,
+      @natural.value(input.scale),
+      n,
+    ) ==
+    input.last * @geometry.weights(ds, @natural.value(input.scale), n) -
+    n * @natural.value(input.scale)
   proof_assert n == ds.length()
+  proof_assert integer_equality(n, ds.length())
   proof_assert @natural.value(w) ==
     @geometry.weights(ds, @natural.value(input.scale), ds.length())
+  proof_assert integer_equality(
+    @natural.value(w),
+    @geometry.weights(ds, @natural.value(input.scale), n),
+  )
   proof_assert input.last * @natural.value(w) -
     ds.length() * @natural.value(input.scale) ==
     @geometry.gap_budget(
@@ -182,6 +206,8 @@ fn measure_block(
     )
   proof_assert n * @natural.value(input.scale) <= input.last * @natural.value(w)
   let b = surplus(input.last, n, w, input.scale, meter, meter[0])
+  proof_assert @natural.value(b) ==
+    input.last * @natural.value(w) - n * @natural.value(input.scale)
   proof_assert @natural.value(b) ==
     input.last * @natural.value(w) - ds.length() * @natural.value(input.scale)
   proof_assert @natural.value(b) ==
@@ -235,7 +261,13 @@ fn gap_exceeds_budget(
   let deadline = @ops.get(meter, ds, i, before)
   let gap_days = @ops.sub(meter, last, deadline, meter[0])
   let gap = @ops.nat_from_int(meter, gap_days, meter[0])
+  proof_assert gap_days == last - ds[i] && 0 <= gap_days
+  proof_assert @natural.value(gap) == gap_days
+  proof_assert integer_equality(@natural.value(gap), gap_days)
+  proof_assert integer_equality(@natural.value(gap), last - ds[i])
   let charged = @ops.nat_multiply(meter, gap, totals.weight, meter[0])
+  proof_assert @natural.value(charged) ==
+    @natural.value(gap) * @natural.value(totals.weight)
   proof_assert @natural.value(charged) ==
     (last - ds[i]) * @natural.value(totals.weight)
   let cmp = @ops.nat_compare(meter, charged, totals.budget, meter[0])
@@ -388,6 +420,41 @@ fn next_placement(
   } else {
     earliest
   }
+  proof_assert input.last - ds.length() + (i + 1) <= ds[i]
+  proof_assert h == input.last - ds.length() && day <= ds[i]
+  proof_assert h + shifted == day && earliest == i + 1
+  proof_assert shifted ==
+    @geometry.endpoint(
+      ds,
+      input.last,
+      @natural.value(input.scale),
+      @natural.value(totals.budget),
+      i,
+    ) -
+    (input.last - ds.length())
+  proof_assert @geometry.maximum_rank(
+    i + 1,
+    shifted,
+    @geometry.desired_rank(
+      ds,
+      input.last,
+      @natural.value(input.scale),
+      @natural.value(totals.budget),
+      i,
+    ),
+  )
+  proof_assert shifted > earliest → rank == shifted
+  proof_assert shifted <= earliest → rank == earliest
+  proof_assert rank ==
+    @geometry.desired_rank(
+      ds,
+      input.last,
+      @natural.value(input.scale),
+      @natural.value(totals.budget),
+      i,
+    )
+  proof_assert rank == shifted || rank == earliest
+  proof_assert h + rank <= ds[i]
   { rank, prefix: p, }
 }
 
@@ -421,6 +488,10 @@ fn scaled_endpoint(
   },
   proof_ensure: _result => @ops.spent(meter) == @natural.value(before) + 2,
 } {
+  proof_assert integer_equality(
+    @natural.value(prefix),
+    @geometry.gap_sum(input.deadlines, input.last, i + 1),
+  )
   let scaled = @ops.nat_multiply(meter, input.scale, prefix, before)
   proof_assert @natural.value(scaled) ==
     @natural.value(input.scale) *
@@ -466,6 +537,21 @@ fn count_large(
   for i in 0..<n {
     @ops.charge(meter, 2, meter[0])
     if !is_large(input, totals, i, meter, meter[0]) {
+      proof_assert @geometry.remaining_small(
+        ds,
+        input.last,
+        @natural.value(totals.weight),
+        @natural.value(totals.budget),
+        i,
+      )
+      proof_assert @geometry.classified_prefix(
+        ds,
+        input.last,
+        @natural.value(input.scale),
+        @natural.value(totals.weight),
+        @natural.value(totals.budget),
+        i,
+      )
       break i
     }
     proof_assert @geometry.available_steps(
@@ -476,7 +562,40 @@ fn count_large(
       @natural.value(totals.budget),
       i + 1,
     )
+    proof_assert i + 1 == n →
+    @geometry.available_steps(
+      ds,
+      input.last,
+      @natural.value(input.scale),
+      @natural.value(totals.weight),
+      @natural.value(totals.budget),
+      n,
+    )
   } nobreak {
+    proof_assert n == ds.length()
+    proof_assert @geometry.remaining_small(
+      ds,
+      input.last,
+      @natural.value(totals.weight),
+      @natural.value(totals.budget),
+      n,
+    )
+    proof_assert @geometry.available_steps(
+      ds,
+      input.last,
+      @natural.value(input.scale),
+      @natural.value(totals.weight),
+      @natural.value(totals.budget),
+      n,
+    )
+    proof_assert @geometry.classified_prefix(
+      ds,
+      input.last,
+      @natural.value(input.scale),
+      @natural.value(totals.weight),
+      @natural.value(totals.budget),
+      n,
+    )
     n
   } where {
     proof_invariant: @ops.spent(meter) <= @natural.value(before) + 11 * i + 2,
@@ -611,6 +730,26 @@ fn place_large(
 } {
   let ds = input.deadlines
   @ops.charge(meter, 1, before)
+  proof_assert @geometry.fits(ds, input.last, ranks, 0)
+  proof_assert @geometry.increasing(ranks, 0)
+  proof_assert @geometry.large_positions(
+    ds,
+    input.last,
+    ranks,
+    @natural.value(input.scale),
+    @natural.value(totals.weight),
+    @natural.value(totals.budget),
+    0,
+  )
+  proof_assert @geometry.placed(
+    ds,
+    input.last,
+    @natural.value(input.scale),
+    @natural.value(totals.weight),
+    @natural.value(totals.budget),
+    ranks,
+    0,
+  )
   for i in 0..<large; prefix = @ops.nat_zero(meter, meter[0]) {
     @ops.charge(meter, 2, meter[0])
     let p = next_placement(input, totals, i, prefix, meter, meter[0])
@@ -686,6 +825,8 @@ fn fill_small(
   let ds = input.deadlines
   let n = @ops.length(meter, ds, before)
   @ops.charge(meter, 1, meter[0])
+  proof_assert swept(ranks, large, 0, large, 0)
+  proof_assert @geometry.distinct(ranks, large)
   for i in 0..<n; used = 0, next = large {
     @ops.charge(meter, 2, meter[0])
     let day = @ops.add(meter, i, 1, meter[0])
@@ -695,13 +836,23 @@ fn fill_small(
     } else {
       false
     }
+    proof_assert occupied == (used < large && ranks[used] == day)
+    proof_assert day == i + 1
     if occupied {
+      proof_assert used < large && ranks[used] == i + 1
+      proof_assert swept(ranks, large, used + 1, next, i + 1)
       let next_used = @ops.add(meter, used, 1, meter[0])
       continue next_used, next
     } else {
+      proof_assert used <= large
+      proof_assert used == large || ranks[used] != day
+      proof_assert used == large || i < ranks[used]
+      proof_assert used == large || (i < ranks[used] && ranks[used] != day)
       proof_assert used == large || i + 1 < ranks[used]
-      proof_assert large <= used ||
-        ranks[used] + large - 1 - used <= ranks[large - 1]
+      proof_assert free_rank(ranks, large, used, i + 1)
+      proof_assert @geometry.fits(ds, input.last, ranks, large)
+      proof_assert room_for_free(ranks, ds, input.last, large, used, i)
+      proof_assert large + i - used < ds.length()
       proof_assert next < ranks.length()
       proof_assert ∀ j : Int32, 0 <= j && j < next → ranks[j] != i + 1
       proof_assert @geometry.increasing(
@@ -719,12 +870,24 @@ fn fill_small(
       )
       proof_assert i <= next
       proof_assert 1 <= day && day <= ds.length()
+      proof_assert input.last - ds.length() + next + 1 <= ds[next]
       proof_assert input.last - ds.length() + day <= ds[next]
       proof_assert @geometry.fits(
         ds,
         input.last,
         @geometry.store(ranks, next, day),
         next + 1,
+      )
+      proof_assert @geometry.distinct(
+        @geometry.store(ranks, next, day),
+        next + 1,
+      )
+      proof_assert swept(
+        @geometry.store(ranks, next, day),
+        large,
+        used,
+        next + 1,
+        i + 1,
       )
       @ops.charge(meter, 2, meter[0])
       ranks[next] = day
@@ -754,9 +917,7 @@ fn fill_small(
       @natural.value(totals.budget),
       large,
     ),
-    proof_invariant: ∀ j : Int32, 0 <= j && j < used → ranks[j] <= i,
-    proof_invariant: ∀ j : Int32, used <= j && j < large → i < ranks[j],
-    proof_invariant: ∀ j : Int32, large <= j && j < next → ranks[j] <= i,
+    proof_invariant: swept(ranks, large, used, next, i),
   }
 }
 

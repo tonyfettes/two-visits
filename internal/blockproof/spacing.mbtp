@@ -2,29 +2,31 @@ predicate spaced_jobs(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.As
   @capacity.apart_at(endpoint_function(ds,last,den,a),gap_function(ds,last),i,j)
 }
 
-lemma scaled_width(a : @heavy.Assignment, den : Int, gap : Int) where {
-  proof_require: block_budget(a) <= block_width(a,den)*den,
-  proof_require: 0 <= gap,
-  proof_ensure: block_budget(a)*gap <= (block_width(a,den)*den)*gap,
-} {}
-
-fn scaled_prefix(ds : FixedArray[Int], last : Int, den : Int, i : Int) -> Int { den*@heavy.gap_sum(ds,last,i+1) }
-fn round_numerator(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) -> Int {
-  scaled_prefix(ds,last,den,i)+block_budget(a)-1
+fn scaled_prefix(ds : FixedArray[Int], last : Int, den : Int, i : Int) -> Int { den*@geometry.gap_sum(ds,last,i+1) }
+predicate rounded_quotient(p : Int, b : Int, e : Int) {
+  0 <= p && 0 < b && e == (p+b-1)/b → @capacity.rounded_up(e,p,b)
 }
-lemma rounded_endpoint_bounds(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) where {
-  proof_require: 0 < block_budget(a),
-  proof_require: 0 <= scaled_prefix(ds,last,den,i),
-  proof_ensure: (raw_endpoint(ds,last,den,a,i)-1)*block_budget(a) < scaled_prefix(ds,last,den,i),
-  proof_ensure: scaled_prefix(ds,last,den,i) <= raw_endpoint(ds,last,den,a,i)*block_budget(a),
+
+lemma round_quotient(p : Int, b : Int, e : Int) where {
+  proof_ensure: rounded_quotient(p,b,e),
 } {
-  proof_assert 0 <= round_numerator(ds,last,den,a,i)
-  proof_assert raw_endpoint(ds,last,den,a,i) == round_numerator(ds,last,den,a,i)/block_budget(a)
-  proof_assert 0 <= round_numerator(ds,last,den,a,i)%block_budget(a)
-  proof_assert round_numerator(ds,last,den,a,i)%block_budget(a) <= block_budget(a)-1
-  proof_assert raw_endpoint(ds,last,den,a,i)*block_budget(a) + round_numerator(ds,last,den,a,i)%block_budget(a) == round_numerator(ds,last,den,a,i)
-  proof_assert raw_endpoint(ds,last,den,a,i)*block_budget(a) <= round_numerator(ds,last,den,a,i)
-  proof_assert (raw_endpoint(ds,last,den,a,i)-1)*block_budget(a) == raw_endpoint(ds,last,den,a,i)*block_budget(a)-block_budget(a)
+  proof_assert @geometry.ceiling_bounds(p,b,e)
+}
+
+lemma rounded_endpoint_bounds(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) where {
+  proof_require: 0 < @natural.value(a.budget),
+  proof_require: 0 <= scaled_prefix(ds,last,den,i),
+  proof_ensure: @capacity.rounded_up(raw_endpoint(ds,last,den,a,i),scaled_prefix(ds,last,den,i),@natural.value(a.budget)),
+  proof_ensure: @capacity.rounded_up(raw_endpoint(ds,last,den,a,i),@geometry.gap_sum(ds,last,i+1)*den,@natural.value(a.budget)),
+} {
+  proof_assert exact(scaled_prefix(ds,last,den,i),den*@geometry.gap_sum(ds,last,i+1))
+  proof_assert exact(raw_endpoint(ds,last,den,a,i),@geometry.endpoint(ds,last,den,@natural.value(a.budget),i))
+  proof_assert raw_endpoint(ds,last,den,a,i) == (den*@geometry.gap_sum(ds,last,i+1)+@natural.value(a.budget)-1)/@natural.value(a.budget)
+  proof_assert exact(raw_endpoint(ds,last,den,a,i),(scaled_prefix(ds,last,den,i)+@natural.value(a.budget)-1)/@natural.value(a.budget))
+  proof_assert raw_endpoint(ds,last,den,a,i) == (scaled_prefix(ds,last,den,i)+@natural.value(a.budget)-1)/@natural.value(a.budget)
+  proof_assert rounded_quotient(scaled_prefix(ds,last,den,i),@natural.value(a.budget),raw_endpoint(ds,last,den,a,i))
+  proof_assert @capacity.rounded_up(raw_endpoint(ds,last,den,a,i),scaled_prefix(ds,last,den,i),@natural.value(a.budget))
+  proof_assert exact(scaled_prefix(ds,last,den,i),@geometry.gap_sum(ds,last,i+1)*den)
 }
 
 lemma scale_gap(a : @heavy.Assignment, den : Int, i : Int, j : Int, gap : Int) where {
@@ -33,19 +35,6 @@ lemma scale_gap(a : @heavy.Assignment, den : Int, i : Int, j : Int, gap : Int) w
   proof_ensure: block_width(a,den)*gap <= (j-i)*gap,
 } {
   proof_assert 0 <= (j-i-block_width(a,den))*gap
-}
-
-predicate cancel_positive_factor(left : Int, right : Int, gap : Int, factor : Int) {
-  0 < factor && (left-1+gap)*factor < right*factor → left <= right-gap
-}
-
-lemma cancel_factor(left : Int, right : Int, gap : Int, factor : Int) where {
-  proof_ensure: cancel_positive_factor(left,right,gap,factor),
-} {
-  if 0 < factor && right-gap < left {
-    proof_assert right <= left-1+gap
-    proof_assert right*factor <= (left-1+gap)*factor
-  }
 }
 
 lemma spaced_endpoints(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int, j : Int) where {
@@ -57,37 +46,56 @@ lemma spaced_endpoints(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.A
   proof_assert gap_function(ds,last)(j) == job_gap(ds,last,j)
 }
 
+predicate endpoint_spacing(den : Int, b : Int, width : Int, gap : Int, left_sum : Int, right_sum : Int, left : Int, right : Int) {
+  0 < den && 0 < b && 0 <= gap && b <= width*den && width*gap <= right_sum-left_sum &&
+  @capacity.rounded_up(left,left_sum*den,b) && @capacity.rounded_up(right,right_sum*den,b) →
+  left <= right-gap
+}
+
+lemma endpoint_spacing_rule(den : Int, b : Int, width : Int, gap : Int, left_sum : Int, right_sum : Int, left : Int, right : Int) where {
+  proof_ensure: endpoint_spacing(den,b,width,gap,left_sum,right_sum,left,right),
+} {
+  if 0 < den && 0 < b && 0 <= gap && b <= width*den && width*gap <= right_sum-left_sum &&
+     @capacity.rounded_up(left,left_sum*den,b) && @capacity.rounded_up(right,right_sum*den,b) {
+    @capacity.establish_spacing(den,b,width,gap,left_sum,right_sum,left,right)
+  }
+}
+
+lemma job_gap_value(ds : FixedArray[Int], last : Int, i : Int) where {
+  proof_ensure: job_gap(ds,last,i) == last-ds[i],
+} {
+  proof_assert @capacity.deadline_gaps(ds,last)(i) == last-ds[i]
+  proof_assert gap_function(ds,last)(i) == @capacity.deadline_gaps(ds,last)(i)
+}
+
 lemma separated_at(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int, j : Int) where {
-  proof_require: @heavy.admissible(ds,last,den),
-  proof_require: 0 < block_budget(a),
+  proof_require: @geometry.admissible(ds,last,den),
+  proof_require: 0 < @natural.value(a.budget),
   proof_require: 0 < block_width(a,den),
-  proof_require: block_budget(a) <= block_width(a,den)*den,
+  proof_require: @natural.value(a.budget) <= block_width(a,den)*den,
   proof_require: 0 <= i,
   proof_require: i+block_width(a,den) <= j,
   proof_require: j < ds.length(),
   proof_ensure: spaced_jobs(ds,last,den,a,i,j),
 } {
+  proof_assert 0 < den && 0 <= i && i <= j && j < ds.length()
+  scaled_nonnegative_at(ds,last,den,i)
+  scaled_nonnegative_at(ds,last,den,j)
+  sorted_gaps(ds,last,den)
   gap_range(ds,last,i+1,j+1,j)
-  gap_range(ds,last,0,i+1,i)
-  gap_range(ds,last,0,j+1,j)
-  proof_assert @heavy.gap_sum(ds,last,0) == 0
-  proof_assert 0 <= last-ds[i]
-  proof_assert 0 <= (i+1)*(last-ds[i])
+  deadline_terms(ds,last,den,j)
   proof_assert 0 <= last-ds[j]
-  proof_assert 0 <= (j+1)*(last-ds[j])
-  proof_assert 0 <= @heavy.gap_sum(ds,last,i+1)
-  proof_assert 0 <= @heavy.gap_sum(ds,last,j+1)
-  proof_assert 0 <= (last-ds[j])
-  scale_gap(a,den,i,j,last-ds[j])
-  proof_assert block_width(a,den)*(last-ds[j]) <= @heavy.gap_sum(ds,last,j+1)-@heavy.gap_sum(ds,last,i+1)
-  proof_assert 0 <= den*@heavy.gap_sum(ds,last,i+1)
   rounded_endpoint_bounds(ds,last,den,a,i)
-  proof_assert den*@heavy.gap_sum(ds,last,j+1) <= @heavy.endpoint(ds,last,den,block_budget(a),j)*block_budget(a)
-  scaled_width(a,den,last-ds[j])
-  proof_assert (block_width(a,den)*(last-ds[j]))*den <= (@heavy.gap_sum(ds,last,j+1)-@heavy.gap_sum(ds,last,i+1))*den
-  proof_assert (@heavy.endpoint(ds,last,den,block_budget(a),i)-1+(last-ds[j]))*block_budget(a) < @heavy.endpoint(ds,last,den,block_budget(a),j)*block_budget(a)
-  proof_assert cancel_positive_factor(raw_endpoint(ds,last,den,a,i),raw_endpoint(ds,last,den,a,j),job_gap(ds,last,j),block_budget(a))
-  proof_assert raw_endpoint(ds,last,den,a,i) <= raw_endpoint(ds,last,den,a,j) - job_gap(ds,last,j)
+  rounded_endpoint_bounds(ds,last,den,a,j)
+  scale_gap(a,den,i,j,last-ds[j])
+  proof_assert block_width(a,den)*(last-ds[j]) <= @geometry.gap_sum(ds,last,j+1)-@geometry.gap_sum(ds,last,i+1)
+  proof_assert exact(scaled_prefix(ds,last,den,i),@geometry.gap_sum(ds,last,i+1)*den)
+  proof_assert exact(scaled_prefix(ds,last,den,j),@geometry.gap_sum(ds,last,j+1)*den)
+  proof_assert @capacity.rounded_up(raw_endpoint(ds,last,den,a,i),@geometry.gap_sum(ds,last,i+1)*den,@natural.value(a.budget))
+  proof_assert @capacity.rounded_up(raw_endpoint(ds,last,den,a,j),@geometry.gap_sum(ds,last,j+1)*den,@natural.value(a.budget))
+  proof_assert endpoint_spacing(den,@natural.value(a.budget),block_width(a,den),last-ds[j],@geometry.gap_sum(ds,last,i+1),@geometry.gap_sum(ds,last,j+1),raw_endpoint(ds,last,den,a,i),raw_endpoint(ds,last,den,a,j))
+  proof_assert raw_endpoint(ds,last,den,a,i) <= raw_endpoint(ds,last,den,a,j) - (last-ds[j])
+  job_gap_value(ds,last,j)
   spaced_endpoints(ds,last,den,a,i,j)
 }
 
@@ -115,10 +123,10 @@ fn left_steps(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment
 // violating pair. These finite inductions run only in the verifier.
 lemma reject_right(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int, j : Int) where {
   proof_decrease: right_steps(ds,last,den,a,j),
-  proof_require: @heavy.admissible(ds,last,den),
-  proof_require: 0 < block_budget(a),
+  proof_require: @geometry.admissible(ds,last,den),
+  proof_require: 0 < @natural.value(a.budget),
   proof_require: 0 < block_width(a,den),
-  proof_require: block_budget(a) <= block_width(a,den)*den,
+  proof_require: @natural.value(a.budget) <= block_width(a,den)*den,
   proof_require: a.large <= ds.length(),
   proof_require: counterexample(ds,last,den,a),
   proof_require: i == failed_left(ds,last,den,a),
@@ -137,10 +145,10 @@ lemma reject_right(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assig
 
 lemma reject_left(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) where {
   proof_decrease: left_steps(ds,last,den,a,i),
-  proof_require: @heavy.admissible(ds,last,den),
-  proof_require: 0 < block_budget(a),
+  proof_require: @geometry.admissible(ds,last,den),
+  proof_require: 0 < @natural.value(a.budget),
   proof_require: 0 < block_width(a,den),
-  proof_require: block_budget(a) <= block_width(a,den)*den,
+  proof_require: @natural.value(a.budget) <= block_width(a,den)*den,
   proof_require: a.large <= ds.length(),
   proof_require: counterexample(ds,last,den,a),
   proof_require: i <= failed_left(ds,last,den,a),
@@ -157,27 +165,43 @@ lemma reject_left(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assign
 }
 
 lemma actual_separation(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment) where {
-  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: @geometry.admissible(ds,last,den),
   proof_require: @heavy.assignment_valid(ds,last,den,a),
   proof_ensure: 0 <= block_width(a,den),
   proof_ensure: @capacity.overlap_width(a.large,block_width(a,den)),
-  proof_ensure: block_width(a,den)*den < block_budget(a)+den,
+  proof_ensure: block_width(a,den)*den < @natural.value(a.budget)+den,
   proof_ensure: @capacity.raw_separation(endpoint_function(ds,last,den,a),gap_function(ds,last),block_width(a,den),a.large),
 } {
-  proof_assert @capacity.rounded_up(block_width(a,den),block_budget(a),den)
+  proof_assert 0 <= @natural.value(a.budget)
+  proof_assert 0 < den
+  proof_assert block_width(a,den) == (@natural.value(a.budget)+den-1)/den
+  proof_assert @geometry.ceiling_bounds(@natural.value(a.budget),den,block_width(a,den))
+  proof_assert @capacity.rounded_up(block_width(a,den),@natural.value(a.budget),den)
   proof_assert 0 <= block_width(a,den)
+  proof_assert (@natural.value(a.budget)+den-1)/den == block_width(a,den)
+  proof_assert (block_width(a,den)-1)*den < @natural.value(a.budget)
+  proof_assert block_width(a,den)*den == (block_width(a,den)-1)*den+den
+  proof_assert block_width(a,den)*den < @natural.value(a.budget)+den
+  proof_assert 0 <= a.large
   if a.large > 0 {
     active_budget(ds,last,den,a)
-    proof_assert 0 < block_budget(a)
-    proof_assert block_budget(a) <= block_width(a,den)*den
+    proof_assert 0 < @natural.value(a.budget)
+    proof_assert @natural.value(a.budget) <= block_width(a,den)*den
     proof_assert a.large <= ds.length()
     proof_assert 0 < block_width(a,den)
     if !@capacity.raw_separation(endpoint_function(ds,last,den,a),gap_function(ds,last),block_width(a,den),a.large) {
+      proof_assert @witness.bad_pair(endpoint_function(ds,last,den,a),gap_function(ds,last),block_width(a,den),a.large,
+        @witness.bad_left(endpoint_function(ds,last,den,a),gap_function(ds,last),block_width(a,den),a.large),
+        @witness.bad_right(endpoint_function(ds,last,den,a),gap_function(ds,last),block_width(a,den),a.large))
       proof_assert counterexample(ds,last,den,a)
       proof_assert 0 <= failed_left(ds,last,den,a)
       reject_left(ds,last,den,a,0)
     }
-
+    proof_assert @capacity.overlap_width(a.large,block_width(a,den))
+  } else {
+    proof_assert a.large == 0
+    proof_assert @capacity.overlap_width(a.large,block_width(a,den))
+    proof_assert @capacity.empty_separation(endpoint_function(ds,last,den,a),gap_function(ds,last),block_width(a,den),a.large)
   }
 }
 

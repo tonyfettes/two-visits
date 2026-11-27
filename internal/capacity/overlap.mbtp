@@ -10,23 +10,65 @@ predicate spaced(active : (Int) -> Bool, k : Int, lo : Int, hi : Int) {
 // covering one. This version also works when there is no covering interval.
 pub fn span(lo : Int, hi : Int) -> Int { hi - lo }
 
+fn remaining_after(i : Int, k : Int, n : Int) -> Int { n-(i+k) }
+
+// An active index excludes the rest of the interval starting k places later.
+lemma inactive_after(active : (Int) -> Bool, k : Int, lo : Int, hi : Int, i : Int, n : Int) where {
+  proof_decrease: remaining_after(i,k,n),
+  proof_require: spaced(active,k,lo,hi),
+  proof_require: lo <= i,
+  proof_require: active(i),
+  proof_require: i+k <= n,
+  proof_require: n <= hi,
+  proof_ensure: count_if(active,i+k,n) == 0,
+} {
+  if i+k < n {
+    inactive_after(active,k,lo,hi,i,n-1)
+    proof_assert i+k <= n-1 && n-1 < hi
+    proof_assert !active(n-1)
+    proof_assert count_if(active,i+k,n) == count_if(active,i+k,n-1)
+  }
+}
+
+lemma suffix_overlap(active : (Int) -> Bool, k : Int, lo : Int, hi : Int, i : Int) where {
+  proof_decrease: span(i,hi),
+  proof_require: 0 < k,
+  proof_require: lo <= i,
+  proof_require: i <= hi,
+  proof_require: spaced(active,k,lo,hi),
+  proof_ensure: count_if(active,i,hi) <= k,
+} {
+  if i+k < hi {
+    if active(i) {
+      inactive_after(active,k,lo,hi,i,hi)
+      proof_assert additive_count(active,i,i+k,hi)
+      proof_assert count_if(active,i,i+k) <= k
+    } else {
+      suffix_overlap(active,k,lo,hi,i+1)
+      proof_assert count_if(active,i,hi) == count_if(active,i+1,hi)
+    }
+  } else {
+    proof_assert count_if(active,i,hi) <= hi-i
+  }
+}
+
 lemma overlap_bound(active : (Int) -> Bool, k : Int, lo : Int, hi : Int) where {
-  proof_decrease: span(lo, hi),
   proof_require: 0 < k,
   proof_require: lo <= hi,
-  proof_require: spaced(active, k, lo, hi),
-  proof_ensure: count_if(active, lo, hi) <= k,
+  proof_require: spaced(active,k,lo,hi),
+  proof_ensure: count_if(active,lo,hi) <= k,
 } {
-  if hi - lo > k {
-    if active(lo) {
-      proof_assert ∀ j : Int, lo + k <= j && j < hi → !active(j)
-      proof_assert count_if(active, lo + k, hi) == 0
-      proof_assert count_if(active, lo, hi) == count_if(active, lo, lo + k) + count_if(active, lo + k, hi)
-    } else {
-      overlap_bound(active, k, lo + 1, hi)
-      proof_assert count_if(active, lo, hi) == count_if(active, lo + 1, hi)
-    }
-  }
+  suffix_overlap(active,k,lo,hi,lo)
+}
+
+predicate overlap_counted(active : (Int) -> Bool, k : Int, lo : Int, hi : Int) {
+  0 < k && lo <= hi && spaced(active,k,lo,hi) → count_if(active,lo,hi) <= k
+}
+
+lemma count_overlapping(active : (Int) -> Bool, k : Int, lo : Int, hi : Int) where {
+  proof_ensure: overlap_counted(active,k,lo,hi),
+} {
+  if 0 < k && lo <= hi && spaced(active,k,lo,hi) { overlap_bound(active,k,lo,hi) }
 }
 
 predicate raw_active(endpoint : (Int) -> Int, gap : (Int) -> Int, i : Int, v : Int) {
@@ -36,18 +78,43 @@ predicate raw_active(endpoint : (Int) -> Int, gap : (Int) -> Int, i : Int, v : I
 pub predicate apart_at(endpoint : (Int) -> Int, gap : (Int) -> Int, i : Int, j : Int) {
   endpoint(i) <= endpoint(j)-gap(j)
 }
-predicate separated(endpoint : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int) {
-  ∀ i : Int, ∀ j : Int, 0 <= i && i+k <= j && j < n → apart_at(endpoint,gap,i,j)
+pub predicate conflicting_pair(endpoint : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int, i : Int, j : Int) {
+  0 <= i && i+k <= j && j < n && !apart_at(endpoint,gap,i,j)
 }
+
+pub predicate conflicting_column(endpoint : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int, j : Int) {
+  ∃ i : Int, conflicting_pair(endpoint,gap,k,n,i,j)
+}
+
+lemma no_conflict(endpoint : (Int) -> Int, gap : (Int) -> Int, n : Int, k : Int, i : Int, j : Int) where {
+  proof_require: raw_separation(endpoint,gap,k,n),
+  proof_ensure: conflicting_pair(endpoint,gap,k,n,i,j) == false,
+} {
+  if conflicting_pair(endpoint,gap,k,n,i,j) {
+    proof_assert ∃ x : Int, conflicting_pair(endpoint,gap,k,n,x,j)
+    proof_assert conflicting_column(endpoint,gap,k,n,j)
+    proof_assert ∃ y : Int, conflicting_column(endpoint,gap,k,n,y)
+  }
+}
+
+lemma pair_spaced(endpoint : (Int) -> Int, gap : (Int) -> Int, n : Int, k : Int, i : Int, j : Int) where {
+  proof_require: raw_separation(endpoint,gap,k,n),
+  proof_require: 0 <= i,
+  proof_require: i+k <= j,
+  proof_require: j < n,
+  proof_ensure: endpoint(i) <= endpoint(j)-gap(j),
+} { no_conflict(endpoint,gap,n,k,i,j) }
 
 lemma raw_overlap(endpoint : (Int) -> Int, gap : (Int) -> Int,
                   n : Int, k : Int, v : Int) where {
   proof_require: 0 <= n,
   proof_require: 0 < k,
-  proof_require: separated(endpoint, gap, k, n),
+  proof_require: raw_separation(endpoint, gap, k, n),
   proof_ensure: count_if(i => raw_active(endpoint, gap, i, v), 0, n) <= k,
 } {
-  proof_assert spaced(i => raw_active(endpoint, gap, i, v), k, 0, n)
+  proof_assert ∀ i : Int, ∀ j : Int, 0 <= i && i+k <= j && j < n → endpoint(i) <= endpoint(j)-gap(j)
+  proof_assert ∀ i : Int, ∀ j : Int, 0 <= i && i+k <= j && j < n && raw_active(endpoint,gap,i,v) → !raw_active(endpoint,gap,j,v)
+  proof_assert spaced(i => raw_active(endpoint,gap,i,v),k,0,n)
 }
 
 pub predicate rounded_up(e : Int, value : Int, divisor : Int) {
@@ -67,7 +134,32 @@ pub lemma separated_endpoints(den : Int, budget : Int, k : Int, gap : Int,
   proof_require: rounded_up(e_j, prefix_j * den, budget),
   proof_ensure: e_i <= e_j - gap,
 } {
+  proof_assert scaled_order(budget,k*den,gap)
+  proof_assert scaled_order(k*gap,prefix_j-prefix_i,den)
+  proof_assert reassociate(k,den,gap)
   proof_assert budget * gap <= (k * den) * gap
   proof_assert (k * gap) * den <= (prefix_j - prefix_i) * den
+  proof_assert (k*den)*gap == (k*gap)*den
+  proof_assert (prefix_j-prefix_i)*den == prefix_j*den-prefix_i*den
+  proof_assert (e_i-1)*budget < prefix_i*den
+  proof_assert prefix_j*den <= e_j*budget
+  proof_assert (e_i-1+gap)*budget == (e_i-1)*budget+budget*gap
+  proof_assert budget*gap <= prefix_j*den-prefix_i*den
+  proof_assert (e_i-1)*budget+budget*gap < prefix_j*den
+  proof_assert lower_strict((e_i-1)*budget+budget*gap,prefix_j*den,e_j*budget)
   proof_assert (e_i - 1 + gap) * budget < e_j * budget
+}
+
+// No pair of nonnegative indices fits inside an empty prefix.
+pub predicate empty_separation(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int) {
+  0 <= k && n == 0 → raw_separation(ep,gap,k,n)
+}
+
+pub lemma empty_intervals(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int) where {
+  proof_ensure: empty_separation(ep,gap,k,n),
+} {
+  if 0 <= k && n == 0 {
+    proof_assert ∀ i : Int, ∀ j : Int, !conflicting_pair(ep,gap,k,n,i,j)
+    proof_assert ∀ j : Int, !conflicting_column(ep,gap,k,n,j)
+  }
 }

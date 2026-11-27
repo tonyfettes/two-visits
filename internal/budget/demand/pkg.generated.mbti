@@ -16,6 +16,8 @@ pub fn extend_consecutive(FixedArray[Int32], Int32, Int32, Int32) -> Unit
 
 pub fn extend_due(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Unit
 
+pub fn extend_indices(FixedArray[Int32], FixedArray[Int32], Int32, Int32) -> Unit
+
 pub fn in_bounds(FixedArray[Int32], FixedArray[Int32], Int32, Int32) -> Bool
 
 pub fn prefix_demand(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Int32

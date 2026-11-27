@@ -29,8 +29,12 @@ pub predicate relocated(jobs : FixedArray[Int], row_jobs : FixedArray[Int], rank
   ∀ j : Int, 0 <= j && j < row_jobs.length() → row_jobs[destination(lo,ranks,j)] == jobs[j]
 }
 
+predicate came_from(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int, d : Int, j : Int) {
+  0 <= j && j < row_jobs.length() && destination(lo,ranks,j) == d && row_jobs[d] == jobs[j]
+}
+
 pub predicate comes_from(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int, d : Int) {
-  ∃ j : Int, 0 <= j && j < row_jobs.length() && destination(lo,ranks,j) == d && row_jobs[d] == jobs[j]
+  ∃ j : Int, came_from(jobs,row_jobs,ranks,lo,d,j)
 }
 
 pub predicate valid_indices(keys : FixedArray[Int], jobs : FixedArray[Int], n : Int) {
@@ -48,6 +52,11 @@ lemma relocated_at(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : F
   if lo <= j && j < hi {
     proof_assert 0 <= j-lo && j-lo < ranks.length()
     proof_assert row_jobs[lo+ranks[j-lo]-1] == jobs[lo+(j-lo)]
+    proof_assert destination(lo,ranks,j) == lo+ranks[j-lo]-1
+  } else {
+    proof_assert outside_span(lo,hi,j)
+    proof_assert row_jobs[j] == jobs[j]
+    proof_assert destination(lo,ranks,j) == j
   }
 }
 

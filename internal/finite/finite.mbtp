@@ -4,42 +4,83 @@ pub predicate injective(f : (Int) -> Int, n : Int) = "injective"
 #proof_import("map.MapInjection")
 pub predicate in_range(f : (Int) -> Int, n : Int) = "range"
 
-#proof_import("map.MapInjection")
-pub predicate onto(f : (Int) -> Int, n : Int) = "surjective"
+#proof_import("map.Occ")
+fn occurrences(target : Int, f : (Int) -> Int, lo : Int, hi : Int) -> Int = "occ"
 
-#proof_import("int.Int")
-predicate less(a : Int, b : Int) = "(<)"
-#proof_import("int.Int")
-predicate leq(a : Int, b : Int) = "(<=)"
-#proof_import("int.Int")
-predicate equal(a : Int, b : Int) = "(=)"
-
-#proof_import("map.Map")
-fn lookup(f : (Int) -> Int, i : Int) -> Int = "([])"
+#proof_import("int.NumOf")
+fn count_if(p : (Int) -> Bool, lo : Int, hi : Int) -> Int = "numof"
 
 pub predicate hits(f : (Int) -> Int, n : Int, j : Int) {
-  ∃ i : Int, leq(0,i) && less(i,n) && equal(lookup(f,i),j)
+  ∃ i : Int, 0 <= i && i < n && f(i) == j
 }
 
-predicate all_hit(f : (Int) -> Int, n : Int) {
-  ∀ target : Int, leq(0,target) && less(target,n) → hits(f,n,target)
+pub predicate onto(f : (Int) -> Int, n : Int) {
+  ∀ j : Int, 0 <= j && j < n → hits(f,n,j)
 }
 
-// Keep the equivalence intact while definitions are unfolded. Both sides
-// then count one for precisely the same surjections.
-fn truth_value(b : Bool) -> Int { if b { 1 } else { 0 } }
+fn below(f : (Int) -> Int, n : Int, q : Int) -> Int {
+  count_if(i => f(i) < q,0,n)
+}
 
-lemma same_surjection(f : (Int) -> Int, n : Int) where {
-  proof_ensure: truth_value(all_hit(f,n)) == truth_value(onto(f,n)),
-} {}
+lemma count_level(f : (Int) -> Int, n : Int, q : Int) where {
+  proof_decrease: n,
+  proof_require: 0 <= n,
+  proof_ensure: below(f,n,q+1) == below(f,n,q) + occurrences(q,f,0,n),
+} {
+  if n > 0 {
+    count_level(f,n-1,q)
+    if f(n-1) == q {
+      proof_assert occurrences(q,f,0,n) == 1 + occurrences(q,f,0,n-1)
+    } else {
+      proof_assert occurrences(q,f,0,n) == occurrences(q,f,0,n-1)
+      proof_assert (f(n-1) < q) == (f(n-1) < q+1)
+    }
+  }
+}
 
-lemma onto_at(f : (Int) -> Int, n : Int, j : Int) where {
-  proof_require: onto(f, n),
+// An injection with target j missing can use at most q-1 places below q
+// whenever j is among those q places.
+predicate strict_after(count : Int, j : Int, q : Int) { j < q → count < q }
+
+lemma missing_bound(f : (Int) -> Int, n : Int, q : Int, j : Int) where {
+  proof_decrease: q,
+  proof_require: 0 <= n,
+  proof_require: 0 <= q,
+  proof_require: 0 <= j,
+  proof_require: injective(f,n),
+  proof_require: in_range(f,n),
+  proof_require: occurrences(j,f,0,n) == 0,
+  proof_ensure: below(f,n,q) <= q,
+  proof_ensure: strict_after(below(f,n,q),j,q),
+} {
+  if q > 0 {
+    missing_bound(f,n,q-1,j)
+    count_level(f,n,q-1)
+    proof_assert occurrences(q-1,f,0,n) <= 1
+    if j == q-1 { proof_assert occurrences(q-1,f,0,n) == 0 }
+  } else {
+    proof_assert ∀ i : Int, 0 <= i && i < n → 0 <= f(i)
+    proof_assert below(f,n,0) == 0
+  }
+}
+
+lemma no_missing_index(f : (Int) -> Int, n : Int, j : Int) where {
+  proof_require: injective(f,n),
+  proof_require: in_range(f,n),
   proof_require: 0 <= j,
   proof_require: j < n,
-  proof_ensure: hits(f, n, j),
+  proof_require: hits(f,n,j) == false,
+  proof_ensure: false,
 } {
-  same_surjection(f,n)
-  proof_assert all_hit(f,n)
+  proof_assert ∀ i : Int, 0 <= i && i < n → f(i) != j
+  proof_assert occurrences(j,f,0,n) == 0
+  missing_bound(f,n,n,j)
+  proof_assert ∀ i : Int, 0 <= i && i < n → f(i) < n
+  proof_assert below(f,n,n) == n
 }
 
+lemma permutation_onto(f : (Int) -> Int, n : Int) where {
+  proof_require: injective(f,n),
+  proof_require: in_range(f,n),
+  proof_ensure: onto(f,n),
+} {}

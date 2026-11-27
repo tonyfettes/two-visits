@@ -36,7 +36,20 @@ lemma fund_scatter(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : Fi
   @share.establish_funding(keys,row_jobs,rows,order,ds,a,den,lo,hi)
 }
 
+lemma empty_run_on_day(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int], den : Int, u : Int) where {
+  proof_require: 0 < den,
+  proof_ensure: @model.heavy_paid_at(keys,row_jobs,rows,order,den,0,0,u),
+} {
+  proof_assert @demand.row_date_count(rows,0,0,u) == 0
+  proof_assert @demand.row_due_count(keys,row_jobs,rows,0,0,u) == 0
+  proof_assert @model.prefix_demand(keys,row_jobs,rows,0,0,u) == 0
+  proof_assert @model.block_weight(keys,order,den,0,0) == 0
+}
+
 lemma fund_empty_run(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int], den : Int) where {
   proof_require: 0 < den,
   proof_ensure: @budget.heavy_share(keys,row_jobs,rows,order,den,0,0),
-} {}
+} {
+  proof_assert @model.heavy_share(keys,row_jobs,rows,order,den,0,0)
+  proof_assert @share.heavy_share(keys,row_jobs,rows,order,den,0,0)
+}

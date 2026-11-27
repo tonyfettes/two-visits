@@ -81,9 +81,15 @@ pub fn count_due_in(
   },
 } {
   for i in lo..<hi; count = 0 {
+    extend_due(keys, row_jobs, rows, lo, i + 1, u)
+    proof_assert row_due(keys, row_jobs, rows, u, i) ==
+      (rows[i] + keys[row_jobs[i]] <= u)
     if rows[i] + keys[row_jobs[i]] <= u {
+      proof_assert row_due_count(keys, row_jobs, rows, lo, i + 1, u) ==
+        count + 1
       continue count + 1
     } else {
+      proof_assert row_due_count(keys, row_jobs, rows, lo, i + 1, u) == count
       continue count
     }
   } nobreak {
@@ -142,4 +148,19 @@ pub fn extend_due(
   row_due_count(keys, row_jobs, rows, lo, hi - 1, u),
 } {
   ()
+}
+
+///|
+pub fn extend_indices(
+  keys : FixedArray[Int32],
+  jobs : FixedArray[Int32],
+  lo : Int32,
+  hi : Int32,
+) -> Unit where {
+  proof_require: in_bounds(keys, jobs, lo, hi - 1),
+  proof_require: 0 <= jobs[hi - 1],
+  proof_require: jobs[hi - 1] < keys.length(),
+  proof_ensure: in_bounds(keys, jobs, lo, hi),
+} {
+
 }

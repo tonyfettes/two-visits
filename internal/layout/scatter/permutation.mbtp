@@ -10,6 +10,26 @@ pub predicate row_permutation(jobs : FixedArray[Int], row_jobs : FixedArray[Int]
   (∀ i : Int, ∀ j : Int, 0 <= i && i < j && j < row_jobs.length() → row_jobs[i] != row_jobs[j])
 }
 
+fn destinations(lo : Int, ranks : FixedArray[Int]) -> (Int) -> Int { j => destination(lo,ranks,j) }
+
+lemma destination_range(ranks : FixedArray[Int], n : Int, lo : Int, j : Int) where {
+  proof_require: rank_table(ranks),
+  proof_require: 0 <= lo,
+  proof_require: lo+ranks.length() <= n,
+  proof_require: 0 <= j,
+  proof_require: j < n,
+  proof_ensure: 0 <= destination(lo,ranks,j),
+  proof_ensure: destination(lo,ranks,j) < n,
+} {
+  if lo <= j && j < lo+ranks.length() {
+    proof_assert 0 <= j-lo && j-lo < ranks.length()
+    proof_assert 1 <= ranks[j-lo] && ranks[j-lo] <= ranks.length()
+    proof_assert destination(lo,ranks,j) == lo+ranks[j-lo]-1
+  } else {
+    proof_assert destination(lo,ranks,j) == j
+  }
+}
+
 lemma destinations_distinct(ranks : FixedArray[Int], n : Int, lo : Int, i : Int, j : Int) where {
   proof_require: rank_table(ranks),
   proof_require: 0 <= lo,
@@ -23,7 +43,21 @@ lemma destinations_distinct(ranks : FixedArray[Int], n : Int, lo : Int, i : Int,
 } {
   if lo <= i && i < lo+ranks.length() {
     proof_assert lo <= destination(lo,ranks,i) && destination(lo,ranks,i) < lo+ranks.length()
-    if lo <= j && j < lo+ranks.length() { proof_assert ranks[i-lo] != ranks[j-lo] }
+    if lo <= j && j < lo+ranks.length() {
+      proof_assert 0 <= i-lo && i-lo < ranks.length() && 0 <= j-lo && j-lo < ranks.length()
+      if i < j { proof_assert i-lo < j-lo } else { proof_assert j-lo < i-lo }
+      proof_assert ranks[i-lo] != ranks[j-lo]
+      proof_assert destination(lo,ranks,i) == lo+ranks[i-lo]-1 && destination(lo,ranks,j) == lo+ranks[j-lo]-1
+    } else {
+      proof_assert destination(lo,ranks,j) == j
+    }
+  } else {
+    proof_assert destination(lo,ranks,i) == i
+    if lo <= j && j < lo+ranks.length() {
+      proof_assert lo <= destination(lo,ranks,j) && destination(lo,ranks,j) < lo+ranks.length()
+    } else {
+      proof_assert destination(lo,ranks,j) == j
+    }
   }
 }
 
@@ -33,11 +67,14 @@ lemma destinations_cover(ranks : FixedArray[Int], n : Int, lo : Int, d : Int) wh
   proof_require: lo+ranks.length() <= n,
   proof_require: 0 <= d,
   proof_require: d < n,
-  proof_ensure: @finite.hits(j => destination(lo,ranks,j),n,d),
+  proof_ensure: @finite.hits(destinations(lo,ranks),n,d),
 } {
-  proof_assert @finite.in_range(j => destination(lo,ranks,j),n)
-  proof_assert @finite.injective(j => destination(lo,ranks,j),n)
-  proof_assert @finite.onto(j => destination(lo,ranks,j),n)
+  proof_assert ∀ i : Int, 0 <= i && i < n → 0 <= destination(lo,ranks,i) && destination(lo,ranks,i) < n
+  proof_assert ∀ i : Int, ∀ j : Int, 0 <= i && i < n && 0 <= j && j < n && i != j → destination(lo,ranks,i) != destination(lo,ranks,j)
+  proof_assert ∀ i : Int, ∀ j : Int, 0 <= i && i < n && 0 <= j && j < n && i != j → destinations(lo,ranks)(i) != destinations(lo,ranks)(j)
+  proof_assert @finite.in_range(destinations(lo,ranks),n)
+  proof_assert @finite.injective(destinations(lo,ranks),n)
+  proof_assert @finite.onto(destinations(lo,ranks),n)
 }
 
 lemma witness_at(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int, d : Int, j : Int) where {
@@ -48,6 +85,7 @@ lemma witness_at(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : Fix
   proof_ensure: comes_from(jobs,row_jobs,ranks,lo,d),
 } {
   proof_assert row_jobs[d] == jobs[j]
+  proof_assert came_from(jobs,row_jobs,ranks,lo,d,j)
 }
 
 lemma every_row(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int, d : Int) where {
@@ -64,6 +102,32 @@ lemma every_row(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : Fixe
   proof_assert ∃ j : Int, 0 <= j && j < row_jobs.length() && destination(lo,ranks,j) == d
 }
 
+lemma different_jobs(jobs : FixedArray[Int], i : Int, j : Int) where {
+  proof_require: unique_jobs(jobs),
+  proof_require: 0 <= i,
+  proof_require: i < jobs.length(),
+  proof_require: 0 <= j,
+  proof_require: j < jobs.length(),
+  proof_require: i != j,
+  proof_ensure: jobs[i] != jobs[j],
+} {
+  if i < j { proof_assert jobs[i] != jobs[j] }
+  else { proof_assert jobs[j] != jobs[i] }
+}
+
+lemma distinct_preimages(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int, a : Int, b : Int, i : Int, j : Int) where {
+  proof_require: unique_jobs(jobs),
+  proof_require: row_jobs.length() <= jobs.length(),
+  proof_require: a != b,
+  proof_require: came_from(jobs,row_jobs,ranks,lo,a,i),
+  proof_require: came_from(jobs,row_jobs,ranks,lo,b,j),
+  proof_ensure: row_jobs[a] != row_jobs[b],
+} {
+  proof_assert destination(lo,ranks,i) != destination(lo,ranks,j)
+  proof_assert i != j
+  different_jobs(jobs,i,j)
+}
+
 lemma distinct_rows(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int, a : Int, b : Int) where {
   proof_require: unique_jobs(jobs),
   proof_require: row_jobs.length() <= jobs.length(),
@@ -71,7 +135,10 @@ lemma distinct_rows(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : 
   proof_require: comes_from(jobs,row_jobs,ranks,lo,b),
   proof_require: a != b,
   proof_ensure: row_jobs[a] != row_jobs[b],
-} {}
+} {
+  proof_assert ∃ i : Int, came_from(jobs,row_jobs,ranks,lo,a,i)
+  proof_assert ∃ j : Int, came_from(jobs,row_jobs,ranks,lo,b,j)
+}
 
 predicate member_at(src : FixedArray[Int], value : Int, n : Int) {
   ∃ j : Int, 0 <= j && j < n && src[j] == value

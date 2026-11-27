@@ -31,27 +31,46 @@ pub fn find_heavy_block(
     @ops.charge(m, 2, m[0])
     let stop = @ops.add(m, i, 1, m[0])
     let day = @ops.get(m, rows, i, m[0])
+    proof_assert n == rows.length() && day == rows[i]
+    proof_assert 1 <= rows[i] && rows[i] <= 2 * rows.length()
+    proof_assert 1 <= day && day <= 2 * n
     proof_assert consecutive_rows(rows, start, stop)
+    proof_assert stop - 1 == i && rows[stop - 1] == day
     if @ops.eq(m, stop, n, m[0]) ||
       ({
+        proof_assert 0 <= stop && stop < rows.length()
+        proof_assert 1 <= rows[stop] && rows[stop] <= 2 * rows.length()
         let next = @ops.get(m, rows, stop, m[0])
+        proof_assert 1 <= next && next <= 2 * n
         let gap = @ops.sub(m, next, day, m[0])
+        proof_assert gap == rows[stop] - rows[stop - 1]
         @ops.ne(m, gap, 1, m[0])
       }) {
+      proof_assert starts_run(rows, start) && ends_run(rows, stop)
+      proof_assert start < stop && stop <= rows.length()
       proof_assert maximal_run(rows, start, stop)
       let size = @ops.sub(m, stop, start, m[0])
       let twice_size = @ops.mul(m, 2, size, m[0])
       if @ops.gt(m, twice_size, day, m[0]) {
+        proof_assert rows[stop - 1] < 2 * (stop - start)
+        proof_assert found_run(rows, start, stop)
         break Block::{ start, stop, }
       }
       proof_assert 2 * (stop - start) <= rows[stop - 1]
+      proof_assert starts_run(rows, start) && ends_run(rows, stop)
+      proof_assert start < stop && stop <= rows.length()
       proof_assert maximal_run(rows, start, stop) && thin_before(rows, start)
       proof_assert thin_before(rows, stop)
+      proof_assert stop == i + 1
+      proof_assert consecutive_rows(rows, stop, stop + 1)
+      proof_assert consecutive_rows(rows, stop, i + 1 + 1)
       continue stop
     }
     proof_assert rows[stop] - rows[stop - 1] == 1
     proof_assert consecutive_rows(rows, start, stop)
     proof_assert consecutive_rows(rows, start, stop + 1)
+    proof_assert stop == i + 1
+    proof_assert consecutive_rows(rows, start, i + 1 + 1)
     continue start
   } nobreak {
     Block::{ start: 0, stop: 0, }

@@ -7,11 +7,42 @@ lemma rank_at(ranks : FixedArray[Int], n : Int, i : Int) where {
   proof_ensure: ranks[i] <= n,
 } {}
 
+lemma distinct_at(ranks : FixedArray[Int], n : Int, i : Int, j : Int) where {
+  proof_require: @layout.rank_table(ranks),
+  proof_require: ranks.length() == n,
+  proof_require: 0 <= i,
+  proof_require: i < j,
+  proof_require: j < n,
+  proof_ensure: @permuted.ranks_by_job(ranks)(i) != @permuted.ranks_by_job(ranks)(j),
+} {
+  proof_assert ranks[i] != ranks[j]
+}
+
 lemma row_ranks(ranks : FixedArray[Int], n : Int) where {
   proof_require: @layout.rank_table(ranks),
   proof_require: ranks.length() == n,
-  proof_ensure: @tally.row_ranks(i => @permuted.assigned_rank(ranks,i),n),
-} {}
+  proof_ensure: @tally.row_ranks(@permuted.ranks_by_job(ranks),n),
+} {
+  proof_assert @tally.distinct_ranks(@permuted.ranks_by_job(ranks),n)
+  proof_assert ∀ i : Int, 0 <= i && i < n → 1 <= @permuted.ranks_by_job(ranks)(i) && @permuted.ranks_by_job(ranks)(i) <= n
+}
+
+lemma same_clip(h : Int, n : Int, u : Int) where {
+  proof_ensure: @demand.clipped(h,n,u) == @capacity.reserved_count(h,n,u),
+} {
+  if u <= h {
+    proof_assert @demand.clipped(h,n,u) == 0
+    proof_assert @capacity.reserved_count(h,n,u) == 0
+  } else {
+    if u < h+n {
+      proof_assert @demand.clipped(h,n,u) == u-h
+      proof_assert @capacity.reserved_count(h,n,u) == u-h
+    } else {
+      proof_assert @demand.clipped(h,n,u) == n
+      proof_assert @capacity.reserved_count(h,n,u) == n
+    }
+  }
+}
 
 lemma date_counts(rows : FixedArray[Int], lo : Int, hi : Int, h : Int, n : Int, u : Int) where {
   proof_require: @demand.consecutive(rows,lo,n,h),
@@ -21,7 +52,7 @@ lemma date_counts(rows : FixedArray[Int], lo : Int, hi : Int, h : Int, n : Int, 
 } {
   @demand.dates(rows,lo,n,h,u)
   proof_assert lo+n == hi
-  proof_assert @demand.clipped(h,n,u) == @capacity.reserved_count(h,n,u)
+  same_clip(h,n,u)
 }
 
 lemma scatter_day(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
@@ -46,12 +77,22 @@ lemma scatter_day(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : Fix
   proof_assert ds[i] == keys[order[lo+i]]
 }
 
+lemma consecutive_at(rows : FixedArray[Int], lo : Int, hi : Int, j : Int) where {
+  proof_require: @runs.consecutive_rows(rows,lo,hi),
+  proof_require: lo <= j,
+  proof_require: j < hi,
+  proof_ensure: rows[j] == rows[lo]+j-lo,
+} {}
+
 lemma date_at_index(rows : FixedArray[Int], lo : Int, hi : Int, i : Int) where {
   proof_require: @runs.maximal_run(rows,lo,hi),
   proof_require: 0 <= i,
   proof_require: i < hi-lo,
   proof_ensure: rows[lo+i] == rows[hi-1]-(hi-lo)+i+1,
 } {
+  proof_assert @runs.consecutive_rows(rows,lo,hi)
+  consecutive_at(rows,lo,hi,lo+i)
+  consecutive_at(rows,lo,hi,hi-1)
   proof_assert rows[lo+i] == rows[lo]+i
   proof_assert rows[hi-1] == rows[lo]+(hi-1)-lo
 }
@@ -137,7 +178,11 @@ predicate same_int(a : Int, b : Int) = "(=)"
 lemma assigned_weight(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment) where {
   proof_require: @heavy.assignment_valid(ds,last,den,a),
   proof_ensure: same_int(@natural.value(a.weight), @heavy.weights(ds,den,ds.length())),
-} {}
+} {
+  proof_assert @heavy.measured(ds,last,den,a.weight,a.budget)
+  proof_assert @natural.value(a.weight) == @geometry.weights(ds,den,ds.length())
+  proof_assert @heavy.weights(ds,den,ds.length()) == @geometry.weights(ds,den,ds.length())
+}
 
 lemma assigned_block_total(keys : FixedArray[Int], order : FixedArray[Int], ds : FixedArray[Int], a : @heavy.Assignment, last : Int, den : Int, lo : Int, hi : Int) where {
   proof_require: ds.length() == hi-lo,
@@ -148,6 +193,11 @@ lemma assigned_block_total(keys : FixedArray[Int], order : FixedArray[Int], ds :
   block_total(keys,order,ds,den,lo,hi)
   assigned_weight(ds,last,den,a)
 }
+
+lemma charge_units(units : Int, den : Int, weight : Int, u : Int) where {
+  proof_require: @blockproof.funded_work(units,den,weight,u),
+  proof_ensure: units*den < weight*u+den,
+} {}
 
 lemma finish_values(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
                   ds : FixedArray[Int], a : @heavy.Assignment, den : Int, lo : Int, hi : Int, u : Int, dates : Int, due : Int, weight : Int) where {
@@ -164,6 +214,8 @@ lemma finish_values(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : F
 } {
   proof_assert same_int(@model.prefix_demand(keys,row_jobs,rows,lo,hi,u),dates+due)
   @blockproof.specialize_cutoff(ds,rows[hi-1],den,a,u,dates,due,weight)
+  proof_assert @blockproof.funded_work(dates+due,den,weight,u)
+  charge_units(dates+due,den,weight,u)
   @model.fund_heavy_day(keys,row_jobs,rows,order,den,lo,hi,u,dates+due,weight)
 }
 
@@ -200,7 +252,7 @@ lemma scattered_capacity_at(keys : FixedArray[Int], row_jobs : FixedArray[Int], 
   @blockproof.establish_cutoff(ds,rows[hi-1],den,a,u)
   proof_assert @blockproof.covers_cutoff(ds,rows[hi-1],den,a,u)
   proof_assert 0 <= @natural.value(a.weight) && @natural.value(a.weight) <= den
-  finish_values(keys,row_jobs,rows,order,ds,a,den,lo,hi,u,@demand.count_dates_in(rows,lo,hi,u),@permuted.observe_count(ds,rows[hi-1]-ds.length(),a.ranks,u),@natural.to_bounded_int(a.weight,den))
+  finish_values(keys,row_jobs,rows,order,ds,a,den,lo,hi,u,@demand.count_dates_in(rows,lo,hi,u),@permuted.observe_count(ds,rows[hi-1],a.ranks,u),@natural.to_bounded_int(a.weight,den))
 }
 
 pub lemma scattered_share(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],

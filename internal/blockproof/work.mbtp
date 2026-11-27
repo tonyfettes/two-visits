@@ -1,0 +1,26 @@
+// The reserved first visits and due second visits are the work due by date u.
+fn cutoff_units(ds : FixedArray[Int], last : Int, a : @heavy.Assignment, u : Int) -> Int {
+  @capacity.reserved_count(last-ds.length(),ds.length(),u)+assigned_due(ds,last,a,u)
+}
+
+pub predicate funded_work(units : Int, den : Int, weight : Int, u : Int) {
+  units*den < weight*u+den
+}
+
+pub predicate covers_cutoff(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, u : Int) {
+  funded_work(cutoff_units(ds,last,a,u),den,@natural.value(a.weight),u)
+}
+
+lemma pack_cutoff(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, u : Int) where {
+  proof_require: funded_work(cutoff_units(ds,last,a,u),den,@natural.value(a.weight),u),
+  proof_ensure: covers_cutoff(ds,last,den,a,u),
+} {}
+
+lemma unpack_cutoff(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, u : Int) where {
+  proof_require: covers_cutoff(ds,last,den,a,u),
+  proof_ensure: funded_work(cutoff_units(ds,last,a,u),den,@natural.value(a.weight),u),
+} {}
+
+lemma count_work(ds : FixedArray[Int],last : Int,a : @heavy.Assignment,u : Int) where {
+  proof_ensure: exact(cutoff_units(ds,last,a,u),@capacity.reserved_count(last-ds.length(),ds.length(),u)+assigned_due(ds,last,a,u)),
+} {}

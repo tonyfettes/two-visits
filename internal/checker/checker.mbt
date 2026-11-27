@@ -51,6 +51,9 @@ fn check_days(
     if j < 0 || j >= first.length() || (first[j] != t + 1 && second[j] != t + 1) {
       break false
     }
+    proof_assert 0 <= word[t] && word[t] < first.length()
+    proof_assert @edf.is_visit(t, first[word[t]], second[word[t]])
+    proof_assert @edf.covers_prefix(word, first, second, t + 1)
   } nobreak {
     true
   } where {
@@ -86,6 +89,13 @@ fn check_pairs(
       word[b - 1] != j {
       break false
     }
+    proof_assert 1 <= a && a < b
+    proof_assert a <= ds[j] && b - a <= ds[j]
+    proof_assert @edf.legal_pair(ds[j], a, b)
+    proof_assert ∀ t : Int32,
+      0 <= t && t < word.length() && word[t] == j →
+      @edf.is_visit(t, first[j], second[j])
+    proof_assert @edf.visits_meet_deadline(ds[j], word, j, a, b)
     proof_assert @edf.has_pair(ds, word, j, a, b)
     proof_assert @edf.job_has_pair(ds, word, j)
     proof_assert ∀ i : Int32, 0 <= i && i < j + 1 → i == j || i < j

@@ -1,0 +1,30 @@
+// The Why3 model of an array update preserves the length and stores into its element map.
+#proof_import("array.Array")
+fn update_model(a : FixedArray[Int], i : Int, value : Int) -> FixedArray[Int] = "([<-])"
+
+#proof_import("array.Array")
+fn elements(a : FixedArray[Int]) -> (Int) -> Int = "elts"
+
+#proof_import("map.Map")
+fn set_element(f : (Int) -> Int, i : Int, value : Int) -> (Int) -> Int = "set"
+
+pub fn after_store(a : FixedArray[Int], i : Int, value : Int) -> FixedArray[Int] { update_model(a,i,value) }
+
+lemma read_stored(a : FixedArray[Int], i : Int, value : Int) where {
+  proof_ensure: after_store(a,i,value).length() == a.length(),
+  proof_ensure: after_store(a,i,value)[i] == value,
+} {
+  proof_assert elements(after_store(a,i,value))(i) == set_element(elements(a),i,value)(i)
+  proof_assert set_element(elements(a),i,value)(i) == value
+  proof_assert after_store(a,i,value)[i] == elements(after_store(a,i,value))(i)
+}
+
+lemma read_other(a : FixedArray[Int], i : Int, value : Int, j : Int) where {
+  proof_require: i != j,
+  proof_ensure: after_store(a,i,value)[j] == a[j],
+} {
+  proof_assert elements(after_store(a,i,value))(j) == set_element(elements(a),i,value)(j)
+  proof_assert set_element(elements(a),i,value)(j) == elements(a)(j)
+  proof_assert after_store(a,i,value)[j] == elements(after_store(a,i,value))(j)
+  proof_assert a[j] == elements(a)(j)
+}

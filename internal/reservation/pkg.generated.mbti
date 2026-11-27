@@ -6,11 +6,25 @@ import {
 }
 
 // Values
+pub fn all_eligible(FixedArray[Int32], FixedArray[Int32]) -> Bool
+
 pub fn canonical_suffix(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
+
+pub fn eligible_at(FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
 
 pub fn eligible_prefix(FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
 
+pub fn eligible_prefixes(FixedArray[Int32], FixedArray[Int32]) -> Bool
+
+pub fn ends_at_deadline(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
+
+pub fn ends_run(FixedArray[Int32], Int32) -> Bool
+
 pub fn establish_lower(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32) -> Unit
+
+pub fn last_row_deadline(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32) -> Unit
+
+pub fn ordered_pair(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32) -> Bool
 
 pub fn reserve_rows(FixedArray[Int32], FixedArray[Int32], Int32, FixedArray[@natural.Nat], @natural.Nat) -> FixedArray[Int32]
 

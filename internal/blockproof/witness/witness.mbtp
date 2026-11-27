@@ -7,19 +7,27 @@ fn pick_index(p : (Int) -> Bool) -> Int = "pick"
 predicate empty_selection(p : (Int) -> Bool) = "is_empty"
 
 pub predicate bad_pair(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int, i : Int, j : Int) {
-  0 <= i && i+k <= j && j < n && !@capacity.apart_at(ep,gap,i,j)
+  @capacity.conflicting_pair(ep,gap,k,n,i,j)
 }
 
-predicate bad_column(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int, j : Int) {
-  ∃ i : Int, bad_pair(ep,gap,k,n,i,j)
+fn right_indices(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int) -> (Int) -> Bool {
+  j => @capacity.conflicting_column(ep,gap,k,n,j)
 }
+
+fn left_indices(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int, j : Int) -> (Int) -> Bool {
+  i => @capacity.conflicting_pair(ep,gap,k,n,i,j)
+}
+
+predicate picks_member(indices : (Int) -> Bool) { !empty_selection(indices) → indices(pick_index(indices)) }
+
+lemma pick_selected(indices : (Int) -> Bool) where { proof_ensure: picks_member(indices), } {}
 
 pub fn bad_right(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int) -> Int {
-  pick_index(j => bad_column(ep,gap,k,n,j))
+  pick_index(right_indices(ep,gap,k,n))
 }
 
 pub fn bad_left(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int) -> Int {
-  pick_index(i => bad_pair(ep,gap,k,n,i,bad_right(ep,gap,k,n)))
+  pick_index(left_indices(ep,gap,k,n,bad_right(ep,gap,k,n)))
 }
 
 predicate has_bad_pair(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int) { !@capacity.raw_separation(ep,gap,k,n) }
@@ -31,10 +39,15 @@ pub lemma exhibit_bad_pair(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : I
   proof_ensure: 0 <= bad_left(ep,gap,k,n),
   proof_ensure: 0 <= bad_right(ep,gap,k,n),
 } {
-  proof_assert ∃ j : Int, bad_column(ep,gap,k,n,j)
-  proof_assert !empty_selection(j => bad_column(ep,gap,k,n,j))
-  proof_assert bad_column(ep,gap,k,n,bad_right(ep,gap,k,n))
-  proof_assert !empty_selection(i => bad_pair(ep,gap,k,n,i,bad_right(ep,gap,k,n)))
+  proof_assert ∃ j : Int, @capacity.conflicting_column(ep,gap,k,n,j)
+  proof_assert !empty_selection(right_indices(ep,gap,k,n))
+  proof_assert picks_member(right_indices(ep,gap,k,n))
+  proof_assert @capacity.conflicting_column(ep,gap,k,n,bad_right(ep,gap,k,n))
+  proof_assert ∃ i : Int, @capacity.conflicting_pair(ep,gap,k,n,i,bad_right(ep,gap,k,n))
+  proof_assert !empty_selection(left_indices(ep,gap,k,n,bad_right(ep,gap,k,n)))
+  proof_assert picks_member(left_indices(ep,gap,k,n,bad_right(ep,gap,k,n)))
+  proof_assert left_indices(ep,gap,k,n,bad_right(ep,gap,k,n))(bad_left(ep,gap,k,n))
+  proof_assert @capacity.conflicting_pair(ep,gap,k,n,bad_left(ep,gap,k,n),bad_right(ep,gap,k,n))
   proof_assert bad_pair(ep,gap,k,n,bad_left(ep,gap,k,n),bad_right(ep,gap,k,n))
   proof_assert bad_left(ep,gap,k,n)+k <= bad_right(ep,gap,k,n)
 }

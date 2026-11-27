@@ -52,16 +52,13 @@ The input uses arbitrary-precision natural numbers. The validator computes densi
 
 ## Replay the formal verification
 
-Use MoonBit `0.1.20261126` with `moonc v1.0.0-rc1+3c0520448`, Z3 `4.16.0`, and cvc5 `1.4.2`. Put `moon`, `moonc`, `z3`, and `cvc5` on your path. Run these commands from the repository root to use the Why3 libraries bundled with MoonBit and check every proof-enabled package.
+Use MoonBit `0.1.20261126` with `moonc v1.0.0-rc1+3c0520448`, Z3 `4.16.0`, and cvc5 `1.4.2`. Put `moon`, `moonc`, `z3`, and `cvc5` on your path. From the repository root, run
 
 ```sh
-toolchain=$(dirname "$(dirname "$(command -v moonc)")")
-export WHY3DATA="$toolchain/share/why3"
-export WHY3LIB="$toolchain/lib/why3"
-moon prove --why3-config why3.conf -j 2
+moon prove
 ```
 
-The executable contracts and loop invariants live in `.mbt` files. Their mathematical definitions and lemmas live in `.mbtp` files. The checked-in Why3 configuration selects the solvers and the order of proof transformations. The contract on `schedule_with_cost` connects a raw deadline array to either a legal calendar or a specific validation error. The constructor uses the same verified validator and wraps its rejection reason in a typed error at the call boundary. The arithmetic package proves the custom natural-number operations against their mathematical values, including the division used to place heavy-run jobs. [Top-level contract](schedule.mbt) · [Raw-input specification](schedule.mbtp) · [Arithmetic specification](natural/natural.mbtp) · [Solver configuration](why3.conf)
+MoonBit checks all 32 proof-enabled packages with its default proof strategy. The executable contracts and loop invariants live in `.mbt` files. Their mathematical definitions and lemmas live in `.mbtp` files. For each induction step, loop invariant, or local assertion, MoonBit generates a verification condition that Why3 sends to the solvers. The contract on `schedule_with_cost` connects a raw deadline array to either a legal calendar or a specific validation error. The constructor uses the same verified validator and wraps its rejection reason in a typed error at the call boundary. The arithmetic package proves the custom natural-number operations against their mathematical values, including the division used to place heavy-run jobs. [Top-level contract](schedule.mbt) · [Raw-input specification](schedule.mbtp) · [Arithmetic specification](natural/natural.mbtp)
 
 ### What the operation bound measures
 

@@ -17,16 +17,22 @@ pub fn assign_rows(
   proof_ensure: result => @skeleton.layout_input(keys, order, rows, result),
   proof_ensure: result => @budget.enough_capacity(keys, result, rows),
 } {
+  proof_assert rows.length() <= keys.length() && keys.length() <= 1073741823
   let core = @ops.length(meter, rows, before)
+  proof_assert core == rows.length() && core <= 1073741823
   proof_assert @order.positions(keys, order)
   proof_assert rows.length() <= order.length()
   proof_assert @runs.reserved_suffix(keys, order, rows, 0, core)
   let block = @runs.find_heavy_block(rows, meter, meter[0])
+  proof_assert @ops.spent(meter) <= @natural.value(before) + 16 * core + 17
   let start = block.start
   let stop = block.stop
+  proof_assert 0 <= start && start <= stop && stop <= core
   proof_assert @runs.unique_choice(rows, start, stop)
   let row_jobs = @scatter.copy_jobs(order, core, start, stop, meter, meter[0])
+  proof_assert @ops.spent(meter) <= @natural.value(before) + 32 * core + 33
   if @ops.lt(meter, start, stop, meter[0]) {
+    proof_assert stop - start <= core && stop <= 1073741823
     proof_assert @runs.maximal_run(rows, start, stop)
     proof_assert stop <= order.length()
     proof_assert @layout.valid_job_prefix(keys, order, stop)
@@ -41,21 +47,38 @@ pub fn assign_rows(
       meter,
       meter[0],
     )
-    let assignment = rank_run(ds, rows, scale, stop, meter, meter[0])
+    proof_assert ds.length() == stop - start
+    proof_assert @ops.spent(meter) <= @natural.value(before) + 52 * core + 50
+    proof_assert 0 <= stop - 1 && stop - 1 < rows.length()
+    @runs.establish_reserved_end(keys, order, rows, stop)
+    proof_assert 2 * rows.length() <= 2147483646
+    let before_rank = meter[0]
+    proof_assert @natural.value(before_rank) == @ops.spent(meter)
+    proof_assert @natural.value(before_rank) <=
+      @natural.value(before) + 52 * core + 50
+    let assignment = rank_run(ds, rows, scale, stop, meter, before_rank)
+    proof_assert ds.length() <= core
+    proof_assert @ops.spent(meter) <=
+      @natural.value(before_rank) + 64 * ds.length() + 35
+    let before_scatter = meter[0]
+    proof_assert @natural.value(before_scatter) == @ops.spent(meter)
+    prove_ranking_cost(before, before_rank, before_scatter, ds, core)
     scatter_assignment(
-      keys,
-      order,
-      rows,
-      row_jobs,
-      ds,
-      assignment,
-      scale,
-      start,
-      stop,
-      meter,
-      meter[0],
+      keys, order, rows, row_jobs, ds, assignment, scale, start, stop, meter, before_scatter,
     )
+    proof_assert @ops.spent(meter) <=
+      @natural.value(before_scatter) + 24 * (stop - start) + 16
+    proof_assert 1 <= core && stop - start <= core
+    proof_assert @ops.spent(meter) <= @natural.value(before) + 140 * core + 101
+    proof_assert 140 * core + 101 <= 160 * core + 100
+    proof_assert @ops.spent(meter) <= @natural.value(before) + 160 * core + 100
+    proof_assert core == rows.length()
+    proof_assert @ops.spent(meter) <=
+      @natural.value(before) + 160 * rows.length() + 100
   } else {
+    proof_assert @ops.spent(meter) <= @natural.value(before) + 32 * core + 34
+    proof_assert start == stop
+    proof_assert @runs.found_run(rows, start, stop)
     proof_assert start == 0 && stop == 0
     proof_assert @natural.value(scale) > 0
     proof_assert @budget.heavy_share(
@@ -258,6 +281,17 @@ fn scatter_assignment(
   proof_ensure: @ops.spent(meter) <=
   @natural.value(before) + 24 * (hi - lo) + 16,
 } {
+  proof_assert @order.positions(keys, order)
+  proof_assert rows.length() <= keys.length() && keys.length() <= 1073741823
+  proof_assert hi <= rows.length() && row_jobs.length() <= order.length()
+  proof_assert @heavy.assignment_valid(
+    ds,
+    rows[hi - 1],
+    @natural.value(scale),
+    a,
+  )
+  proof_assert a.ranks.length() == ds.length()
+  proof_assert a.ranks.length() == hi - lo
   @scatter.scatter_rows(row_jobs, order, a.ranks, lo, hi, meter, before)
   proof_assert @layout.relocated(order, row_jobs, a.ranks, lo)
   proof_assert @layout.scattered(row_jobs, order, a.ranks, lo, hi - lo)
@@ -283,4 +317,24 @@ fn scatter_assignment(
     lo,
     hi,
   )
+}
+
+///|
+/// Combine the cost of preparing the rows with the cost of ranking this run.
+fn prove_ranking_cost(
+  before : @natural.Nat,
+  before_rank : @natural.Nat,
+  before_scatter : @natural.Nat,
+  ds : FixedArray[Int32],
+  core : Int32,
+) -> Unit where {
+  proof_require: ds.length() <= core,
+  proof_require: @natural.value(before_rank) <=
+  @natural.value(before) + 52 * core + 50,
+  proof_require: @natural.value(before_scatter) <=
+  @natural.value(before_rank) + 64 * ds.length() + 35,
+  proof_ensure: @natural.value(before_scatter) <=
+  @natural.value(before) + 116 * core + 85,
+} {
+  proof_assert 64 * ds.length() <= 64 * core
 }

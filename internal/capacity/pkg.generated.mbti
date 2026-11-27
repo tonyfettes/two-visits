@@ -2,13 +2,23 @@
 package "tonyfettes/two-visits/internal/capacity"
 
 // Values
+pub fn allowed_choice(Int32, FixedArray[Int32], (Int32) -> Int32, Int32) -> Bool
+
 pub fn apart_at((Int32) -> Int32, (Int32) -> Int32, Int32, Int32) -> Bool
+
+pub fn assigned_ranks(FixedArray[Int32]) -> (Int32) -> Int32
+
+pub fn bounded_job_gap(Int32, Int32, (Int32) -> Int32, Int32) -> Bool
 
 pub fn certified_share(Int32, Int32, Int32, Int32, Int32, Int32, FixedArray[Int32], (Int32) -> Int32, (Int32) -> Int32, Int32, Int32, Int32) -> Bool
 
 pub fn charge_thin(Int32, Int32, Int32, Int32, Int32, Int32, Int32) -> Unit
 
 pub fn concrete_due_count(FixedArray[Int32], Int32, FixedArray[Int32], Int32, Int32) -> Int32
+
+pub fn conflicting_column((Int32) -> Int32, (Int32) -> Int32, Int32, Int32, Int32) -> Bool
+
+pub fn conflicting_pair((Int32) -> Int32, (Int32) -> Int32, Int32, Int32, Int32, Int32) -> Bool
 
 pub fn consecutive_count(Int32, Int32, Int32) -> Unit
 
@@ -20,9 +30,15 @@ pub fn deadline_gaps(FixedArray[Int32], Int32) -> (Int32) -> Int32
 
 pub fn eligible_thin(Int32, Int32, (Int32) -> Int32) -> Bool
 
+pub fn empty_intervals((Int32) -> Int32, (Int32) -> Int32, Int32, Int32) -> Unit
+
+pub fn empty_separation((Int32) -> Int32, (Int32) -> Int32, Int32, Int32) -> Bool
+
 pub fn endpoint_or_original(Int32, Int32, Int32, Int32) -> Bool
 
 pub fn endpoint_paid((Int32) -> Int32, Int32, Int32, Int32) -> Bool
+
+pub fn establish_spacing(Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32) -> Unit
 
 pub fn heavy_capacity(Int32, Int32, Int32, Int32, Int32, Int32, FixedArray[Int32], (Int32) -> Int32, (Int32) -> Int32, Int32, Int32, Int32) -> Unit
 
@@ -34,9 +50,13 @@ pub fn heavy_indicators(Int32, Int32, FixedArray[Int32], (Int32) -> Int32, Int32
 
 pub fn heavy_placements(Int32, Int32, Int32, Int32, Int32, FixedArray[Int32], (Int32) -> Int32, (Int32) -> Int32) -> Bool
 
+pub fn job_placed(Int32, Int32, Int32, Int32, Int32, FixedArray[Int32], (Int32) -> Int32, (Int32) -> Int32, Int32) -> Bool
+
 pub fn overlap_width(Int32, Int32) -> Bool
 
 pub fn paid_endpoints((Int32) -> Int32, Int32, Int32, Int32) -> Bool
+
+pub fn ranks_fit(FixedArray[Int32], Int32, Int32) -> Bool
 
 pub fn raw_separation((Int32) -> Int32, (Int32) -> Int32, Int32, Int32) -> Bool
 

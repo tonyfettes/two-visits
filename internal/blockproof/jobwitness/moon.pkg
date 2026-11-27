@@ -1,5 +1,4 @@
 import {
-  "tonyfettes/two-visits/internal/tally",
   "tonyfettes/two-visits/internal/capacity",
 }
 

@@ -6,6 +6,30 @@ pub predicate within_share(keys : FixedArray[Int], row_jobs : FixedArray[Int], r
   funded(@model.prefix_demand(keys,row_jobs,rows,lo,hi,u),den,@model.block_weight(keys,order,den,lo,hi),u)
 }
 
+lemma same_row(row_jobs : FixedArray[Int], order : FixedArray[Int], lo : Int, hi : Int, j : Int) where {
+  proof_require: @model.same_on_run(row_jobs,order,lo,hi),
+  proof_require: lo <= j,
+  proof_require: j < hi,
+  proof_ensure: row_jobs[j] == order[j],
+} {}
+
+lemma same_clip(h : Int, n : Int, u : Int) where {
+  proof_ensure: @demand.clipped(h,n,u) == @capacity.reserved_count(h,n,u),
+} {
+  if u <= h {
+    proof_assert @demand.clipped(h,n,u) == 0
+    proof_assert @capacity.reserved_count(h,n,u) == 0
+  } else {
+    if u < h+n {
+      proof_assert @demand.clipped(h,n,u) == u-h
+      proof_assert @capacity.reserved_count(h,n,u) == u-h
+    } else {
+      proof_assert @demand.clipped(h,n,u) == n
+      proof_assert @capacity.reserved_count(h,n,u) == n
+    }
+  }
+}
+
 lemma thin_day(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int], den : Int, lo : Int, hi : Int, i : Int) where {
   proof_require: @runs.planning_input(keys,order,rows,den),
   proof_require: @runs.maximal_run(rows,lo,hi),
@@ -16,7 +40,7 @@ lemma thin_day(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedA
   proof_ensure: rows[lo+i] <= keys[row_jobs[lo+i]],
 } {
   @runs.establish_day(keys,order,rows,den,lo,hi,lo+i)
-  proof_assert row_jobs[lo+i] == order[lo+i]
+  same_row(row_jobs,order,lo,hi,lo+i)
 }
 
 predicate multiply_equal_weight(size : Int, den : Int, day : Int, w : Int, measured : Int) {
@@ -56,10 +80,17 @@ lemma certified_charge(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows 
   proof_require: a == @model.row_date_count(rows,lo,hi,u),
   proof_ensure: within_share(keys,row_jobs,rows,order,den,lo,hi,u),
 } {
+  proof_assert @density.admissible_keys(keys,den)
+  proof_assert 0 < den
   weight_floor(keys,order,rows,den,lo,hi,w)
   proof_assert @demand.consecutive(rows,lo,hi-lo,rows[hi-1]-(hi-lo))
   proof_assert @demand.timely(keys,row_jobs,rows,lo,hi-lo)
   @demand.thin_counts(keys,row_jobs,rows,lo,hi-lo,rows[hi-1]-(hi-lo),u)
+  proof_assert lo+(hi-lo) == hi
+  proof_assert a == @demand.clipped(rows[hi-1]-(hi-lo),hi-lo,u)
+  proof_assert c <= @demand.clipped(rows[hi-1]-(hi-lo),hi-lo,u/2)
+  same_clip(rows[hi-1]-(hi-lo),hi-lo,u)
+  same_clip(rows[hi-1]-(hi-lo),hi-lo,u/2)
   @capacity.charge_thin(rows[hi-1]-(hi-lo),hi-lo,den,w,u,c,a)
   proof_assert funded(a+c,den,w,u)
   combine_counts(keys,row_jobs,rows,lo,hi,u,a,c)
@@ -67,19 +98,48 @@ lemma certified_charge(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows 
 
 fn width(lo : Int, hi : Int) -> Int { hi-lo }
 
+lemma core_at(keys : FixedArray[Int], order : FixedArray[Int], lo : Int, hi : Int, j : Int) where {
+  proof_require: @weight.core(keys,order,lo,hi-1),
+  proof_require: 0 < keys[order[hi-1]],
+  proof_require: keys[order[hi-1]] < 2*keys.length(),
+  proof_require: lo <= j,
+  proof_require: j < hi,
+  proof_ensure: 0 < keys[order[j]],
+  proof_ensure: keys[order[j]] < 2*keys.length(),
+} {
+  if j != hi-1 { proof_assert j < hi-1 }
+}
+
 lemma append_core(keys : FixedArray[Int], order : FixedArray[Int], lo : Int, hi : Int) where {
   proof_require: @weight.core(keys,order,lo,hi-1),
   proof_require: 0 < keys[order[hi-1]],
   proof_require: keys[order[hi-1]] < 2*keys.length(),
   proof_ensure: @weight.core(keys,order,lo,hi),
+} {
+  proof_assert ∀ j : Int, lo <= j && j < hi → 0 < keys[order[j]] && keys[order[j]] < 2*keys.length()
+}
+
+lemma valid_index(keys : FixedArray[Int], order : FixedArray[Int], j : Int) where {
+  proof_require: @order.positions(keys,order),
+  proof_require: 0 <= j,
+  proof_require: j < order.length(),
+  proof_ensure: 0 <= order[j],
+  proof_ensure: order[j] < keys.length(),
 } {}
 
 lemma indices_in_run(keys : FixedArray[Int], order : FixedArray[Int], lo : Int, hi : Int) where {
+  proof_decrease: width(lo,hi),
   proof_require: @order.positions(keys,order),
   proof_require: 0 <= lo,
   proof_require: hi <= order.length(),
   proof_ensure: @demand.in_bounds(keys,order,lo,hi),
-} {}
+} {
+  if lo < hi {
+    indices_in_run(keys,order,lo,hi-1)
+    valid_index(keys,order,hi-1)
+    @demand.extend_indices(keys,order,lo,hi)
+  }
+}
 
 lemma same_indices(keys : FixedArray[Int], row_jobs : FixedArray[Int], order : FixedArray[Int], lo : Int, hi : Int) where {
   proof_require: @demand.in_bounds(keys,order,lo,hi),
@@ -102,6 +162,19 @@ lemma core_for_weight(keys : FixedArray[Int], order : FixedArray[Int], rows : Fi
   }
 }
 
+lemma run_limits(keys : FixedArray[Int], order : FixedArray[Int], rows : FixedArray[Int], den : Int, lo : Int, hi : Int) where {
+  proof_require: @runs.planning_input(keys,order,rows,den),
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_ensure: 0 <= lo,
+  proof_ensure: lo < hi,
+  proof_ensure: hi <= order.length(),
+} {
+  proof_assert hi <= rows.length()
+  proof_assert rows.length() <= keys.length()
+  proof_assert @order.positions(keys,order)
+  proof_assert keys.length() == order.length()
+}
+
 lemma cover_thin(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int], den : Int, lo : Int, hi : Int, u : Int) where {
   proof_require: @runs.planning_input(keys,order,rows,den),
   proof_require: @runs.maximal_run(rows,lo,hi),
@@ -111,6 +184,7 @@ lemma cover_thin(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : Fixe
   proof_require: @model.same_on_run(row_jobs,order,lo,hi),
   proof_ensure: within_share(keys,row_jobs,rows,order,den,lo,hi,u),
 } {
+  run_limits(keys,order,rows,den,lo,hi)
   indices_in_run(keys,order,lo,hi)
   same_indices(keys,row_jobs,order,lo,hi)
   core_for_weight(keys,order,rows,den,lo,hi)

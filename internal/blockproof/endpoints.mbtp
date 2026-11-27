@@ -5,6 +5,19 @@ predicate ordered(ds : FixedArray[Int]) {
 }
 
 // All gaps between base and target are at least the final gap.
+lemma ordered_deadline(ds : FixedArray[Int], i : Int, j : Int) where {
+  proof_require: ordered(ds),
+  proof_require: 0 <= i,
+  proof_require: i <= j,
+  proof_require: j < ds.length(),
+  proof_ensure: ds[i] <= ds[j],
+} {}
+
+lemma sorted_gaps(ds : FixedArray[Int], last : Int, den : Int) where {
+  proof_require: @geometry.admissible(ds,last,den),
+  proof_ensure: ordered(ds),
+} {}
+
 lemma gap_range(ds : FixedArray[Int], last : Int, base : Int, n : Int, target : Int) where {
   proof_decrease: segment_width(base,n),
   proof_require: 0 <= base,
@@ -12,13 +25,38 @@ lemma gap_range(ds : FixedArray[Int], last : Int, base : Int, n : Int, target : 
   proof_require: n <= target+1,
   proof_require: target < ds.length(),
   proof_require: ordered(ds),
-  proof_ensure: (n-base)*(last-ds[target]) <= @heavy.gap_sum(ds,last,n) - @heavy.gap_sum(ds,last,base),
+  proof_ensure: (n-base)*(last-ds[target]) <= @geometry.gap_sum(ds,last,n) - @geometry.gap_sum(ds,last,base),
 } {
   if base < n {
     gap_range(ds,last,base,n-1,target)
-    proof_assert ds[n-1] <= ds[target]
-    proof_assert @heavy.gap_sum(ds,last,n) == @heavy.gap_sum(ds,last,n-1) + (last-ds[n-1])
+    proof_assert 0 <= n-1 && n-1 <= target && target < ds.length()
+    ordered_deadline(ds,n-1,target)
+    proof_assert @geometry.gap_sum(ds,last,n) == @geometry.gap_sum(ds,last,n-1) + (last-ds[n-1])
     proof_assert (n-base)*(last-ds[target]) == (n-1-base)*(last-ds[target]) + (last-ds[target])
+  } else { proof_assert n == base && (n-base)*(last-ds[target]) == 0 }
+}
+
+lemma large_piece(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) where {
+  proof_require: @geometry.large_positions(ds,last,a.ranks,den,@natural.value(a.weight),@natural.value(a.budget),a.large),
+  proof_require: 0 <= i,
+  proof_require: i < a.large,
+  proof_ensure: @natural.value(a.budget) < (last-ds[i])*@natural.value(a.weight),
+} {}
+
+lemma no_gaps(ds : FixedArray[Int], last : Int) where {
+  proof_ensure: @geometry.gap_sum(ds,last,0) == 0,
+} {}
+
+predicate budget_step_le(n : Int, w : Int, b : Int, sum : Int, previous : Int, gap : Int) {
+  (n-1)*b <= previous*w && b <= gap*w && sum == previous+gap → n*b <= sum*w
+}
+
+lemma add_gap_budget(n : Int, w : Int, b : Int, sum : Int, previous : Int, gap : Int) where {
+  proof_ensure: budget_step_le(n,w,b,sum,previous,gap),
+} {
+  if sum == previous+gap {
+    proof_assert sum*w == previous*w+gap*w
+    proof_assert n*b == (n-1)*b+b
   }
 }
 
@@ -26,13 +64,19 @@ lemma gap_prefix(ds : FixedArray[Int], last : Int, n : Int, den : Int, a : @heav
   proof_decrease: n,
   proof_require: 0 <= n,
   proof_require: n <= a.large,
-  proof_require: @heavy.large_positions(ds,last,a.ranks,den,block_weight(a),block_budget(a),a.large),
-  proof_ensure: n*block_budget(a) <= @heavy.gap_sum(ds,last,n)*block_weight(a),
+  proof_require: @geometry.large_positions(ds,last,a.ranks,den,@natural.value(a.weight),@natural.value(a.budget),a.large),
+  proof_ensure: n*@natural.value(a.budget) <= @geometry.gap_sum(ds,last,n)*@natural.value(a.weight),
 } {
   if n > 0 {
     gap_prefix(ds,last,n-1,den,a)
-    proof_assert block_budget(a) < (last-ds[n-1])*block_weight(a)
-    proof_assert @heavy.gap_sum(ds,last,n) == @heavy.gap_sum(ds,last,n-1) + (last-ds[n-1])
-    proof_assert @heavy.gap_sum(ds,last,n)*block_weight(a) == @heavy.gap_sum(ds,last,n-1)*block_weight(a) + (last-ds[n-1])*block_weight(a)
+    large_piece(ds,last,den,a,n-1)
+    proof_assert @geometry.gap_sum(ds,last,n) == @geometry.gap_sum(ds,last,n-1) + (last-ds[n-1])
+    proof_assert budget_step_le(n,@natural.value(a.weight),@natural.value(a.budget),@geometry.gap_sum(ds,last,n),@geometry.gap_sum(ds,last,n-1),last-ds[n-1])
+  } else {
+    no_gaps(ds,last)
+    proof_assert exact(n,0)
+    proof_assert exact(@geometry.gap_sum(ds,last,n),0)
+    proof_assert n*@natural.value(a.budget) == 0
+    proof_assert @geometry.gap_sum(ds,last,n)*@natural.value(a.weight) == 0
   }
 }

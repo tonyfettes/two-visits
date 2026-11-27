@@ -101,6 +101,14 @@ lemma tail_occurrence(keys : FixedArray[Int], jobs : FixedArray[Int], rows : Fix
   }
 }
 
+lemma adjacent_visits(d : Int, j : Int) where {
+  proof_require: 0 <= j,
+  proof_require: 2*j+1 <= d,
+  proof_ensure: @edf.legal_pair(d,2*j+1,2*j+2),
+} {
+  proof_assert 2*j+2 - (2*j+1) == 1
+}
+
 lemma prepared_tail(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], sk : FixedArray[Int], j : Int) where {
   proof_require: layout_complete(keys,jobs,rows,row_jobs,sk),
   proof_require: rows.length() <= j,
@@ -116,6 +124,8 @@ lemma prepared_tail(keys : FixedArray[Int], jobs : FixedArray[Int], rows : Fixed
   proof_assert skeleton_id(jobs,rows,row_jobs,2*j) == jobs[j]
   proof_assert skeleton_id(jobs,rows,row_jobs,2*j+1) == jobs[j]
   proof_assert sk[2*j] == jobs[j] && sk[2*j+1] == jobs[j]
+  proof_assert late_enough(keys,jobs,rows.length())
+  proof_assert 2*j+1 <= keys[jobs[j]]
   proof_assert @edf.legal_pair(keys[jobs[j]],2*j+1,2*j+2)
   proof_assert ∀ t : Int, 0 <= t && t < sk.length() && sk[t] == jobs[j] → @edf.is_visit(t,2*j+1,2*j+2)
   proof_assert @edf.has_pair(keys,sk,jobs[j],2*j+1,2*j+2)
@@ -172,6 +182,11 @@ lemma free_count(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArr
         proof_assert sk[u-1] == -1
       }
     }
+  } else {
+    proof_assert increasing_rows(rows)
+    proof_assert boundary(rows,0,0)
+    boundary_count(rows,0,0)
+    proof_assert @edf.free_before(sk,0) == 0
   }
 }
 

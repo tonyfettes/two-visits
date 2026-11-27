@@ -12,15 +12,23 @@ pub fn available_steps(FixedArray[Int32], Int32, Int32, Int32, Int32, Int32) -> 
 
 pub fn ceil_value(Int32, Int32, Int32) -> Unit
 
+pub fn ceiling_bounds(Int32, Int32, Int32) -> Bool
+
 pub fn classified(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Bool
 
 pub fn classified_prefix(FixedArray[Int32], Int32, Int32, Int32, Int32, Int32) -> Bool
 
 pub fn desired_rank(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Int32
 
+pub fn desired_rank_choice(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Unit
+
 pub fn distinct(FixedArray[Int32], Int32) -> Bool
 
 pub fn endpoint(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Int32
+
+pub fn establish_nonnegative_gap(FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn establish_rank_choice(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Unit
 
 pub fn exact_weight(Int32, Int32, Int32) -> Unit
 
@@ -42,9 +50,13 @@ pub fn large_at(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Bool
 
 pub fn large_positions(FixedArray[Int32], Int32, FixedArray[Int32], Int32, Int32, Int32, Int32) -> Bool
 
+pub fn maximum_rank(Int32, Int32, Int32) -> Bool
+
 pub fn nonnegative_gaps(FixedArray[Int32], Int32, Int32, Int32) -> Unit
 
 pub fn placed(FixedArray[Int32], Int32, Int32, Int32, Int32, FixedArray[Int32], Int32) -> Bool
+
+pub fn positive_product(Int32, Int32) -> Bool
 
 pub fn positive_weight(FixedArray[Int32], Int32, Int32, Int32) -> Unit
 
@@ -56,17 +68,31 @@ pub fn preserve_selected(FixedArray[Int32], Int32, Int32, Int32, Int32, FixedArr
 
 pub fn remaining_small(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Bool
 
+pub fn same_prefix(FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
+
+pub fn scale_order(Int32, Int32, Int32) -> Bool
+
+pub fn scale_sum(Int32, Int32, Int32, Int32) -> Bool
+
 pub fn small_suffix(FixedArray[Int32], Int32, Int32, Int32, Int32, Int32) -> Unit
 
 pub fn step_allowed(FixedArray[Int32], Int32, Int32, Int32, Int32, Int32) -> Bool
 
 pub fn store(FixedArray[Int32], Int32, Int32) -> FixedArray[Int32]
 
+pub fn store_preserves_prefix(FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
 pub fn sum_steps(FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn take_original(Int32, Int32, Int32) -> Unit
 
 pub fn weight(FixedArray[Int32], Int32, Int32) -> Int32
 
 pub fn weights(FixedArray[Int32], Int32, Int32) -> Int32
+
+pub fn write_at(FixedArray[Int32], Int32, Int32) -> Unit
+
+pub fn write_elsewhere(FixedArray[Int32], Int32, Int32, Int32) -> Unit
 
 // Errors
 

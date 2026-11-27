@@ -1,4 +1,5 @@
 import {
+  "tonyfettes/two-visits/internal/heavy/geometry",
   "tonyfettes/two-visits/internal/eligibility",
   "tonyfettes/two-visits/internal/budget/permuted",
   "tonyfettes/two-visits/internal/budget/demand",

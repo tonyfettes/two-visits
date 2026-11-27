@@ -56,11 +56,12 @@ fn scaled_numerator(
     let term = @ops.nat_ceil_div(m, den, d, m[0])
     proof_assert is_multiple(@natural.value(den), @natural.value(ds[i]))
     proof_assert @natural.value(d) == @natural.value(ds[i])
-    proof_assert (@natural.value(term) - 1) * @natural.value(ds[i]) <
+    proof_assert (@natural.value(term) - 1) * @natural.value(d) <
       @natural.value(den)
-    proof_assert @natural.value(den) <=
-      @natural.value(term) * @natural.value(ds[i])
-    proof_assert @natural.value(term) ==
+    proof_assert is_multiple(@natural.value(den), @natural.value(d))
+    proof_assert @natural.value(den) <= @natural.value(term) * @natural.value(d)
+    proof_assert @natural.value(term) == @natural.value(den) / @natural.value(d)
+    proof_assert @natural.value(den) / @natural.value(d) ==
       @natural.value(den) / @natural.value(ds[i])
     proof_assert @natural.value(term) ==
       scaled_weight(ds, @natural.value(den), i)
@@ -138,14 +139,28 @@ pub fn clip_deadlines(
     let zero = @ops.nat_zero(m, m[0])
     let comparison = @ops.nat_compare(m, d, zero, m[0])
     if @ops.eq(m, comparison, 0, m[0]) {
+      proof_assert @natural.value(ds[i]) == 0
+      proof_assert validated_prefix(ds, keys, cap, i)
       break i
     }
+    proof_assert 0 < @natural.value(d)
+    proof_assert @natural.value(d) == @natural.value(ds[i])
     let key = @ops.nat_to_bounded_int(m, d, cap, m[0])
+    proof_assert key == clip_value(@natural.value(ds[i]), cap)
     @ops.charge(m, 2, m[0])
+    proof_assert positive_prefix(ds, i + 1)
+    proof_assert clipped(ds, @ops.after_store(keys, i, key), cap, i + 1)
+    proof_assert ∀ k : Int32,
+      validated_prefix(ds, keys, cap, k) →
+      validated_prefix(ds, @ops.after_store(keys, i, key), cap, k)
     keys[i] = key
     proof_assert positive_prefix(ds, i + 1)
     proof_assert clipped(ds, keys, cap, i + 1)
   } nobreak {
+    proof_assert positive_prefix(ds, n)
+    proof_assert clipped(ds, keys, cap, n)
+    proof_assert n == ds.length()
+    proof_assert validated_prefix(ds, keys, cap, n)
     n
   } where {
     proof_invariant: 0 <= i && i <= ds.length(),

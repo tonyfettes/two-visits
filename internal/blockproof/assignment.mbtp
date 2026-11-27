@@ -1,18 +1,15 @@
-pub fn job_gap(ds : FixedArray[Int], last : Int, i : Int) -> Int { last-ds[i] }
+pub fn job_gap(ds : FixedArray[Int], last : Int, i : Int) -> Int { gap_function(ds,last)(i) }
 
 // Number of jobs in this concrete assignment whose second cutoff is due.
 pub fn assigned_due(ds : FixedArray[Int], last : Int, a : @heavy.Assignment, u : Int) -> Int {
   @capacity.concrete_due_count(ds,last,a.ranks,u,ds.length())
 }
 
-fn block_weight(a : @heavy.Assignment) -> Int { @natural.value(a.weight) }
-fn block_budget(a : @heavy.Assignment) -> Int { @natural.value(a.budget) }
-fn block_width(a : @heavy.Assignment, den : Int) -> Int { budget_width(block_budget(a),den) }
+fn block_width(a : @heavy.Assignment, den : Int) -> Int { (@natural.value(a.budget)+den-1)/den }
 
-fn budget_width(b : Int, den : Int) -> Int { (b+den-1)/den }
 
 fn raw_endpoint(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) -> Int {
-  @heavy.endpoint(ds,last,den,block_budget(a),i)
+  @geometry.endpoint(ds,last,den,@natural.value(a.budget),i)
 }
 
 fn gap_function(ds : FixedArray[Int], last : Int) -> (Int) -> Int {
@@ -24,37 +21,38 @@ fn endpoint_function(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Ass
 }
 
 predicate slot_paid(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) {
-  @capacity.endpoint_paid(endpoint_function(ds,last,den,a),den,block_weight(a),i)
+  @capacity.endpoint_paid(endpoint_function(ds,last,den,a),den,@natural.value(a.weight),i)
 }
 lemma charged_position(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) where {
-  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: @geometry.admissible(ds,last,den),
   proof_require: @heavy.assignment_valid(ds,last,den,a),
-  proof_require: 0 < block_weight(a),
-  proof_require: 0 < block_budget(a),
+  proof_require: 0 < @natural.value(a.weight),
+  proof_require: 0 < @natural.value(a.budget),
   proof_require: 0 <= i,
   proof_require: i < a.large,
   proof_ensure: slot_paid(ds,last,den,a,i),
 } {
+  measurement(ds,last,den,a)
+  proof_assert a.large <= ds.length()
+  proof_assert i < ds.length() && 0 < den
   deadline_terms(ds,last,den,i)
+  scaled_nonnegative_at(ds,last,den,i)
+  prefix_nonnegative(ds,last,den,i+1)
   gap_prefix(ds,last,i+1,den,a)
-  gap_range(ds,last,0,i+1,i)
-  proof_assert @heavy.gap_sum(ds,last,0) == 0
-  proof_assert 0 <= last-ds[i]
-  proof_assert 0 <= (i+1)*(last-ds[i])
-  proof_assert 0 <= @heavy.gap_sum(ds,last,i+1)
-  proof_assert 0 <= den*@heavy.gap_sum(ds,last,i+1)
+  proof_assert 0 <= @geometry.gap_sum(ds,last,i+1)
+  proof_assert @geometry.scale_order(0,@geometry.gap_sum(ds,last,i+1),den)
   rounded_endpoint_bounds(ds,last,den,a,i)
-  proof_assert den*@heavy.gap_sum(ds,last,i+1) <= @heavy.endpoint(ds,last,den,block_budget(a),i)*block_budget(a)
-  proof_assert ((i+1)*block_budget(a))*den <= (@heavy.gap_sum(ds,last,i+1)*block_weight(a))*den
-  proof_assert (den*@heavy.gap_sum(ds,last,i+1))*block_weight(a) <= (@heavy.endpoint(ds,last,den,block_budget(a),i)*block_budget(a))*block_weight(a)
-  proof_assert ((i+1)*den)*block_budget(a) <= (@heavy.endpoint(ds,last,den,block_budget(a),i)*block_weight(a))*block_budget(a)
-  proof_assert (i+1)*den <= raw_endpoint(ds,last,den,a,i)*block_weight(a)
+  proof_assert exact(scaled_prefix(ds,last,den,i),den*@geometry.gap_sum(ds,last,i+1))
+  proof_assert den*@geometry.gap_sum(ds,last,i+1) <= raw_endpoint(ds,last,den,a,i)*@natural.value(a.budget)
+  proof_assert paid_prefix(i+1,den,@natural.value(a.budget),@natural.value(a.weight),@geometry.gap_sum(ds,last,i+1),raw_endpoint(ds,last,den,a,i))
+  proof_assert (i+1)*den <= raw_endpoint(ds,last,den,a,i)*@natural.value(a.weight)
   proof_assert endpoint_function(ds,last,den,a)(i) == raw_endpoint(ds,last,den,a,i)
-  proof_assert (i+1)*den <= endpoint_function(ds,last,den,a)(i)*block_weight(a)
+  proof_assert (i+1)*den <= endpoint_function(ds,last,den,a)(i)*@natural.value(a.weight)
+  proof_assert @capacity.endpoint_paid(endpoint_function(ds,last,den,a),den,@natural.value(a.weight),i)
 }
 
 predicate small_at(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) {
-  @capacity.small_gap_at(gap_function(ds,last),block_weight(a),((last-ds.length())+ds.length())*block_weight(a)-ds.length()*den,i)
+  @capacity.small_gap_at(gap_function(ds,last),@natural.value(a.weight),((last-ds.length())+ds.length())*@natural.value(a.weight)-ds.length()*den,i)
 }
 
 lemma unshifted_gap(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) where {
@@ -62,34 +60,38 @@ lemma unshifted_gap(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assi
   proof_require: a.large <= i,
   proof_require: i < ds.length(),
   proof_ensure: small_at(ds,last,den,a,i),
-  proof_ensure: @capacity.small_gap_at(gap_function(ds,last),block_weight(a),((last-ds.length())+ds.length())*block_weight(a)-ds.length()*den,i),
+  proof_ensure: @capacity.small_gap_at(gap_function(ds,last),@natural.value(a.weight),((last-ds.length())+ds.length())*@natural.value(a.weight)-ds.length()*den,i),
 } {
-  proof_assert @heavy.remaining_small(ds,last,block_weight(a),block_budget(a),a.large)
-  proof_assert (last-ds[i])*block_weight(a) <= block_budget(a)
-  proof_assert gap_function(ds,last)(i) == last-ds[i]
-  proof_assert last-ds.length()+ds.length() == last
-  proof_assert block_budget(a) == last*block_weight(a)-ds.length()*den
-  proof_assert gap_function(ds,last)(i)*block_weight(a) <= ((last-ds.length())+ds.length())*block_weight(a)-ds.length()*den
+  proof_assert @geometry.remaining_small(ds,last,@natural.value(a.weight),@natural.value(a.budget),a.large)
+  proof_assert (last-ds[i])*@natural.value(a.weight) <= @natural.value(a.budget)
+  proof_assert exact(gap_function(ds,last)(i),last-ds[i])
+  proof_assert exact(last-ds.length()+ds.length(),last)
+  proof_assert @heavy.measured(ds,last,den,a.weight,a.budget)
+  proof_assert @natural.value(a.budget) == last*@natural.value(a.weight)-ds.length()*den
+  proof_assert @natural.value(a.budget) == last*@natural.value(a.weight)-ds.length()*den
+  proof_assert exact(gap_function(ds,last)(i)*@natural.value(a.weight),(last-ds[i])*@natural.value(a.weight))
+  proof_assert exact(((last-ds.length())+ds.length())*@natural.value(a.weight)-ds.length()*den,@natural.value(a.budget))
+  proof_assert gap_function(ds,last)(i)*@natural.value(a.weight) <= ((last-ds.length())+ds.length())*@natural.value(a.weight)-ds.length()*den
 }
 
 lemma placed_endpoint(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) where {
-  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: @geometry.admissible(ds,last,den),
   proof_require: @heavy.assignment_valid(ds,last,den,a),
-  proof_require: 0 < block_weight(a),
+  proof_require: 0 < @natural.value(a.weight),
   proof_require: 0 <= i,
   proof_require: i < a.large,
-  proof_ensure: @capacity.endpoint_paid(endpoint_function(ds,last,den,a),den,block_weight(a),i),
+  proof_ensure: @capacity.endpoint_paid(endpoint_function(ds,last,den,a),den,@natural.value(a.weight),i),
 } {
   active_budget(ds,last,den,a)
   charged_position(ds,last,den,a,i)
 }
 
 fn missing_job(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment) -> Int {
-  @jobwitness.failed_job(last-ds.length(),ds.length(),a.large,den,block_weight(a),a.ranks,gap_function(ds,last),endpoint_function(ds,last,den,a))
+  @jobwitness.failed_job(last-ds.length(),ds.length(),a.large,den,@natural.value(a.weight),a.ranks,gap_function(ds,last),endpoint_function(ds,last,den,a))
 }
 
 predicate missing_at(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) {
-  @jobwitness.bad_job(last-ds.length(),ds.length(),a.large,den,block_weight(a),a.ranks,gap_function(ds,last),endpoint_function(ds,last,den,a),i)
+  @jobwitness.bad_job(last-ds.length(),ds.length(),a.large,den,@natural.value(a.weight),a.ranks,gap_function(ds,last),endpoint_function(ds,last,den,a),i)
 }
 
 fn steps_to_job(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) -> Int {
@@ -99,9 +101,9 @@ fn steps_to_job(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignme
 // Expose the logical counterexample as a native index for the checked
 // pointwise placement lemma. Both signed walks are erased from the scheduler.
 lemma reject_at_job(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) where {
-  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: @geometry.admissible(ds,last,den),
   proof_require: @heavy.assignment_valid(ds,last,den,a),
-  proof_require: 0 < block_weight(a),
+  proof_require: 0 < @natural.value(a.weight),
   proof_require: missing_at(ds,last,den,a,missing_job(ds,last,den,a)),
   proof_require: i == missing_job(ds,last,den,a),
   proof_ensure: false,
@@ -113,9 +115,9 @@ lemma reject_at_job(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assi
 
 lemma reject_above(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) where {
   proof_decrease: steps_to_job(ds,last,den,a,i),
-  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: @geometry.admissible(ds,last,den),
   proof_require: @heavy.assignment_valid(ds,last,den,a),
-  proof_require: 0 < block_weight(a),
+  proof_require: 0 < @natural.value(a.weight),
   proof_require: missing_at(ds,last,den,a,missing_job(ds,last,den,a)),
   proof_require: i <= missing_job(ds,last,den,a),
   proof_ensure: false,
@@ -130,9 +132,9 @@ fn steps_down(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment
 }
 lemma reject_below(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) where {
   proof_decrease: steps_down(ds,last,den,a,i),
-  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: @geometry.admissible(ds,last,den),
   proof_require: @heavy.assignment_valid(ds,last,den,a),
-  proof_require: 0 < block_weight(a),
+  proof_require: 0 < @natural.value(a.weight),
   proof_require: missing_at(ds,last,den,a,missing_job(ds,last,den,a)),
   proof_require: missing_job(ds,last,den,a) <= i,
   proof_ensure: false,
@@ -143,21 +145,33 @@ lemma reject_below(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assig
 }
 
 lemma actual_placements(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment) where {
-  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: @geometry.admissible(ds,last,den),
   proof_require: @heavy.assignment_valid(ds,last,den,a),
   proof_require: 0 < ds.length(),
-  proof_ensure: 0 < block_weight(a),
-  proof_ensure: @capacity.heavy_placements(last-ds.length(),ds.length(),a.large,den,block_weight(a),
+  proof_ensure: 0 < @natural.value(a.weight),
+  proof_ensure: @capacity.heavy_placements(last-ds.length(),ds.length(),a.large,den,@natural.value(a.weight),
     a.ranks,gap_function(ds,last),endpoint_function(ds,last,den,a)),
 } {
+  proof_assert @geometry.distinct(a.ranks,ds.length())
+  proof_assert @geometry.fits(ds,last,a.ranks,ds.length())
+  proof_assert @tally.distinct_ranks(i => a.ranks[i],ds.length())
+  proof_assert ∀ i : Int, 0 <= i && i < ds.length() → 1 <= a.ranks[i] && a.ranks[i] <= ds.length()
+  prove_rank_table(ds,last,a.ranks)
   proof_assert @tally.row_ranks(i => a.ranks[i],ds.length())
-  proof_assert 0 <= block_budget(a)
-  proof_assert block_budget(a) == last*block_weight(a)-ds.length()*den
-  proof_assert 0 < ds.length()*den && 0 < last*block_weight(a)
-  proof_assert 0 <= last && 0 < block_weight(a)
-  proof_assert @jobwitness.ranks_fit(a.ranks,ds.length(),a.large)
-  if !@capacity.heavy_placements(last-ds.length(),ds.length(),a.large,den,block_weight(a),a.ranks,gap_function(ds,last),endpoint_function(ds,last,den,a)) {
-    proof_assert @jobwitness.invalid_placements(last-ds.length(),ds.length(),a.large,den,block_weight(a),a.ranks,gap_function(ds,last),endpoint_function(ds,last,den,a))
+  proof_assert 0 <= @natural.value(a.budget)
+  proof_assert @heavy.measured(ds,last,den,a.weight,a.budget)
+  proof_assert @natural.value(a.budget) == last*@natural.value(a.weight)-ds.length()*den
+  proof_assert @natural.value(a.budget) == last*@natural.value(a.weight)-ds.length()*den
+  proof_assert 0 < den
+  proof_assert @geometry.positive_product(ds.length(),den)
+  proof_assert 0 < ds.length()*den
+  proof_assert ds.length()*den <= last*@natural.value(a.weight)
+  proof_assert positive_above(ds.length()*den,last*@natural.value(a.weight))
+  proof_assert 0 < last*@natural.value(a.weight)
+  proof_assert 0 <= last && 0 < @natural.value(a.weight)
+  proof_assert @capacity.ranks_fit(a.ranks,ds.length(),a.large)
+  if !@capacity.heavy_placements(last-ds.length(),ds.length(),a.large,den,@natural.value(a.weight),a.ranks,gap_function(ds,last),endpoint_function(ds,last,den,a)) {
+    proof_assert @jobwitness.invalid_placements(last-ds.length(),ds.length(),a.large,den,@natural.value(a.weight),a.ranks,gap_function(ds,last),endpoint_function(ds,last,den,a))
     proof_assert missing_at(ds,last,den,a,missing_job(ds,last,den,a))
     if 0 <= missing_job(ds,last,den,a) {
       reject_above(ds,last,den,a,0)
@@ -168,16 +182,16 @@ lemma actual_placements(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.
 }
 
 fn paid_jobs(a : @heavy.Assignment, den : Int, u : Int, last : Int) -> Int {
-  paid_ranks(a.ranks,a.ranks.length(),den,(u-last)*block_weight(a))
+  paid_ranks(a.ranks,a.ranks.length(),den,(u-last)*@natural.value(a.weight))
 }
 
 fn paid_ranks(rank : FixedArray[Int], n : Int, den : Int, x : Int) -> Int {
-  @tally.scaled_ranks(i => rank[i],n,den,x)
+  @tally.scaled_ranks(@capacity.assigned_ranks(rank),n,den,x)
 }
 
 // From the executable assignment contract to the Hall bound at any date.
 pub lemma assigned_capacity(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, u : Int) where {
-  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: @geometry.admissible(ds,last,den),
   proof_require: @heavy.assignment_valid(ds,last,den,a),
   proof_require: 0 < ds.length(),
   proof_require: 0 <= u,
@@ -185,29 +199,33 @@ pub lemma assigned_capacity(ds : FixedArray[Int], last : Int, den : Int, a : @he
 } {
   actual_placements(ds,last,den,a)
   actual_separation(ds,last,den,a)
-  proof_assert 0 < block_weight(a)
-  proof_assert ds.length()*den <= last*block_weight(a)
-  proof_assert paid_jobs(a,den,u,last) == paid_ranks(a.ranks,ds.length(),den,(u-last)*block_weight(a))
+  proof_assert 0 < @natural.value(a.weight)
+  measurement(ds,last,den,a)
+  proof_assert ds.length()*den <= last*@natural.value(a.weight)
+  proof_assert exact(a.ranks.length(),ds.length())
+  proof_assert paid_jobs(a,den,u,last) == paid_ranks(a.ranks,ds.length(),den,(u-last)*@natural.value(a.weight))
+  proof_assert ds.length() <= last && 0 < den
   proof_assert 0 <= last-ds.length()
-  proof_assert block_weight(a) == @heavy.weights(ds,den,ds.length())
-  proof_assert @heavy.weights(ds,den,ds.length()) <= den
-  proof_assert 0 < den && block_weight(a) <= den
+  proof_assert @natural.value(a.weight) == @geometry.weights(ds,den,ds.length())
+  proof_assert @geometry.weights(ds,den,ds.length()) <= den
+  proof_assert 0 < den && @natural.value(a.weight) <= den
   proof_assert 0 <= block_width(a,den)
   proof_assert @capacity.overlap_width(a.large,block_width(a,den))
-  proof_assert block_width(a,den)*den < ((last-ds.length())+ds.length())*block_weight(a) - ds.length()*den + den
+  proof_assert exact(last-ds.length()+ds.length(),last)
+  proof_assert block_width(a,den)*den < ((last-ds.length())+ds.length())*@natural.value(a.weight) - ds.length()*den + den
   @capacity.whole_concrete_due(ds,last,a.ranks,u)
   proof_assert assigned_due(ds,last,a,u) == @capacity.heavy_cutoff_count(last-ds.length(),ds.length(),a.ranks,gap_function(ds,last),u)
-  proof_assert paid_jobs(a,den,u,last) == paid_ranks(a.ranks,ds.length(),den,(u-(last-ds.length())-ds.length())*block_weight(a))
-  proof_assert @capacity.certified_share(last-ds.length(),ds.length(),a.large,den,block_weight(a),block_width(a,den),a.ranks,
+  proof_assert paid_jobs(a,den,u,last) == paid_ranks(a.ranks,ds.length(),den,(u-(last-ds.length())-ds.length())*@natural.value(a.weight))
+  proof_assert ds.length()*den <= ((last-ds.length())+ds.length())*@natural.value(a.weight)
+  proof_assert @capacity.raw_separation(endpoint_function(ds,last,den,a),gap_function(ds,last),block_width(a,den),a.large)
+  proof_assert @capacity.certified_share(last-ds.length(),ds.length(),a.large,den,@natural.value(a.weight),block_width(a,den),a.ranks,
     gap_function(ds,last), endpoint_function(ds,last,den,a),u,assigned_due(ds,last,a,u),paid_jobs(a,den,u,last))
-  proof_assert (@capacity.reserved_count(last-ds.length(),ds.length(),u)+assigned_due(ds,last,a,u))*den < u*block_weight(a)+den
-}
-
-pub predicate funded_work(units : Int, den : Int, weight : Int, u : Int) {
-  units*den < weight*u+den
-}
-
-pub predicate covers_cutoff(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, u : Int) {
-  funded_work(@capacity.reserved_count(last-ds.length(),ds.length(),u)+assigned_due(ds,last,a,u),den,@natural.value(a.weight),u)
+  proof_assert (@capacity.reserved_count(last-ds.length(),ds.length(),u)+assigned_due(ds,last,a,u))*den < u*@natural.value(a.weight)+den
+  proof_assert exact(u*@natural.value(a.weight),@natural.value(a.weight)*u)
+  proof_assert funded_work(@capacity.reserved_count(last-ds.length(),ds.length(),u)+assigned_due(ds,last,a,u),den,@natural.value(a.weight),u)
+  count_work(ds,last,a,u)
+  proof_assert exact(cutoff_units(ds,last,a,u),@capacity.reserved_count(last-ds.length(),ds.length(),u)+assigned_due(ds,last,a,u))
+  proof_assert funded_work(cutoff_units(ds,last,a,u),den,@natural.value(a.weight),u)
+  pack_cutoff(ds,last,den,a,u)
 }
 

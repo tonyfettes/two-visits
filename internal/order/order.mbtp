@@ -45,10 +45,26 @@ lemma split_bucket(keys : FixedArray[Int], k : Int, hi : Int) where {
   }
 }
 
+lemma no_negative_keys(keys : FixedArray[Int], last : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: bounded_keys(keys,last),
+  proof_require: 0 <= n,
+  proof_require: n <= keys.length(),
+  proof_ensure: count_below(keys,0,n) == 0,
+} {
+  if n > 0 {
+    no_negative_keys(keys,last,n-1)
+    proof_assert 0 <= keys[n-1]
+    below_step(keys,0,n-1)
+  }
+}
+
 lemma zero_start(keys : FixedArray[Int], last : Int) where {
   proof_require: bounded_keys(keys, last),
   proof_ensure: bucket_start(keys, 0) == 0,
-} {}
+} {
+  no_negative_keys(keys,last,keys.length())
+}
 
 pub fn rank(keys : FixedArray[Int], i : Int) -> Int {
   bucket_start(keys, keys[i]) + count_equal(keys, keys[i], i)
@@ -102,10 +118,42 @@ predicate starting_offsets(keys : FixedArray[Int], offsets : FixedArray[Int], hi
 }
 
 // Describe each bucket update before the checked in-place assignment.
-#proof_import("array.Array")
-fn updated_bucket(a : FixedArray[Int], i : Int, v : Int) -> FixedArray[Int] = "([<-])"
+fn store_bucket(a : FixedArray[Int], i : Int, v : Int) -> FixedArray[Int] { @ops.after_store(a,i,v) }
 
-fn store_bucket(a : FixedArray[Int], i : Int, v : Int) -> FixedArray[Int] { updated_bucket(a,i,v) }
+lemma bucket_after_store(a : FixedArray[Int], i : Int, v : Int) where {
+  proof_ensure: store_bucket(a,i,v).length() == a.length(),
+  proof_ensure: store_bucket(a,i,v)[i] == v,
+} {
+  proof_assert @ops.after_store(a,i,v)[i] == v
+}
+
+lemma other_bucket(a : FixedArray[Int], i : Int, v : Int, j : Int) where {
+  proof_require: i != j,
+  proof_ensure: store_bucket(a,i,v)[j] == a[j],
+} {
+  proof_assert @ops.after_store(a,i,v)[j] == a[j]
+}
+
+lemma count_after_visit(keys : FixedArray[Int], counts : FixedArray[Int], i : Int, k : Int, next : Int, j : Int) where {
+  proof_require: 0 <= i,
+  proof_require: i < keys.length(),
+  proof_require: k == keys[i],
+  proof_require: histogram(keys,counts,i,0),
+  proof_require: next == count_equal(keys,k,i)+1,
+  proof_require: 0 <= j,
+  proof_require: j < counts.length(),
+  proof_ensure: store_bucket(counts,k,next)[j] == count_equal(keys,j,i+1),
+} {
+  occurrence_step(keys,j,i)
+  proof_assert counts[j] == count_equal(keys,j,i)
+  if j == k {
+    bucket_after_store(counts,k,next)
+    proof_assert indicator(keys[i],j) == 1
+  } else {
+    other_bucket(counts,k,next,j)
+    proof_assert indicator(keys[i],j) == 0
+  }
+}
 
 lemma add_occurrence(keys : FixedArray[Int], counts : FixedArray[Int], i : Int, k : Int, next : Int) where {
   proof_require: 0 <= i,
@@ -114,7 +162,10 @@ lemma add_occurrence(keys : FixedArray[Int], counts : FixedArray[Int], i : Int, 
   proof_require: histogram(keys,counts,i,0),
   proof_require: next == count_equal(keys,k,i) + 1,
   proof_ensure: histogram(keys,store_bucket(counts,k,next),i+1,0),
-} {}
+} {
+  proof_assert store_bucket(counts,k,next).length() == counts.length()
+  proof_assert ∀ j : Int, 0 <= j && j < counts.length() → store_bucket(counts,k,next)[j] == count_equal(keys,j,i+1)
+}
 
 lemma store_start(keys : FixedArray[Int], offsets : FixedArray[Int], k : Int, total : Int) where {
   proof_require: 0 <= k,
@@ -123,7 +174,13 @@ lemma store_start(keys : FixedArray[Int], offsets : FixedArray[Int], k : Int, to
   proof_require: total == bucket_start(keys,k),
   proof_ensure: histogram(keys,store_bucket(offsets,k,total),keys.length(),k+1),
   proof_ensure: starting_offsets(keys,store_bucket(offsets,k,total),k+1),
-} {}
+} {
+  proof_assert store_bucket(offsets,k,total).length() == offsets.length()
+  proof_assert store_bucket(offsets,k,total)[k] == total
+  proof_assert ∀ j : Int, j != k → store_bucket(offsets,k,total)[j] == offsets[j]
+  proof_assert ∀ j : Int, k+1 <= j && j < offsets.length() → store_bucket(offsets,k,total)[j] == count_equal(keys,j,keys.length())
+  proof_assert ∀ j : Int, 0 <= j && j < k+1 → store_bucket(offsets,k,total)[j] == bucket_start(keys,j)
+}
 
 predicate next_offsets(keys : FixedArray[Int], offsets : FixedArray[Int], hi : Int) {
   ∀ k : Int, 0 <= k && k < offsets.length() →
@@ -247,6 +304,8 @@ lemma ordered_pair(keys : FixedArray[Int], jobs : FixedArray[Int], i : Int, j : 
   proof_require: j < jobs.length(),
   proof_ensure: keys[jobs[i]] <= keys[jobs[j]],
 } {
+  proof_assert 0 <= jobs[i] && jobs[i] < keys.length() && rank(keys,jobs[i]) == i
+  proof_assert 0 <= jobs[j] && jobs[j] < keys.length() && rank(keys,jobs[j]) == j
   if keys[jobs[j]] < keys[jobs[i]] {
     rank_in_bucket(keys, jobs[i])
     rank_in_bucket(keys, jobs[j])

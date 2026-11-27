@@ -14,8 +14,23 @@ pub lemma core_keys(keys : FixedArray[Int], jobs : FixedArray[Int], rows : Fixed
   proof_ensure: @density.is_multiple(k,keys[jobs[j]]),
   proof_ensure: @density.weight(keys,k,jobs[j]) == k / keys[jobs[j]],
 } {
+  proof_assert @density.admissible_keys(keys,k)
+  proof_assert @order.positions(keys,jobs)
+  proof_assert 0 <= jobs[j] && jobs[j] < keys.length()
+  proof_assert rows.length() <= keys.length()
   proof_assert keys[jobs[j]] <= keys[jobs[rows.length()-1]]
   proof_assert keys[jobs[rows.length()-1]] < 2*rows.length()-1
+  proof_assert keys[jobs[j]] < 2*keys.length()
+  proof_assert @density.is_multiple(k,keys[jobs[j]])
+}
+
+lemma reserved_at(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], j : Int) where {
+  proof_require: @reservation.reserved_suffix(keys,jobs,rows,0,rows.length()),
+  proof_require: 0 <= j,
+  proof_require: j < rows.length(),
+  proof_ensure: rows[j] <= keys[jobs[j]],
+} {
+  proof_assert j+1 <= rows[j] && rows[j] <= keys[jobs[j]] && rows[j] <= 2*rows.length()
 }
 
 pub lemma run_deadline_bounds(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], k : Int, lo : Int, hi : Int, j : Int) where {
@@ -27,8 +42,21 @@ pub lemma run_deadline_bounds(keys : FixedArray[Int], jobs : FixedArray[Int], ro
   proof_ensure: rows[j] <= keys[jobs[j]],
   proof_ensure: keys[jobs[j]] <= rows[hi-1],
 } {
+  consecutive_at(rows,lo,hi,j)
+  consecutive_at(rows,lo,hi,hi-1)
+  proof_assert reserved_suffix(keys,jobs,rows,0,rows.length())
+  proof_assert @reservation.reserved_suffix(keys,jobs,rows,0,rows.length())
+  proof_assert @reservation.canonical_suffix(keys,jobs,rows,0)
+  proof_assert 0 <= hi-1 && hi-1 < rows.length()
+  proof_assert (hi-1)+1 == hi
   proof_assert ends_run(rows,hi)
-  proof_assert keys[jobs[hi-1]] == rows[hi-1]
+  proof_assert hi == rows.length() || rows[hi]-rows[hi-1] != 1
+  proof_assert @order.sorted_indices(keys,jobs)
+  proof_assert j <= hi-1 && hi-1 < jobs.length()
+  proof_assert rows[hi-1] == keys[jobs[hi-1]]
+  proof_assert keys[jobs[j]] <= keys[jobs[hi-1]]
+  proof_assert 0 <= j && j < rows.length()
+  reserved_at(keys,jobs,rows,j)
 }
 
 pub predicate other_run(a : Int, b : Int, c : Int, d : Int) { a != c || b != d }
@@ -47,6 +75,8 @@ pub lemma increasing_weight(keys : FixedArray[Int], jobs : FixedArray[Int], rows
 } {
   if a < b {
     increasing_weight(keys,jobs,rows,k,a,b-1)
+    core_keys(keys,jobs,rows,k,b-1)
+    proof_assert 0 < keys[jobs[b-1]] && 0 < k
     proof_assert 0 <= @density.weight(keys,k,jobs[b-1])
     proof_assert @eligibility.prefix_weight(keys,jobs,k,b) == @eligibility.prefix_weight(keys,jobs,k,b-1)+@density.weight(keys,k,jobs[b-1])
   }
@@ -59,7 +89,14 @@ predicate extension(m : Int, k : Int, d : Int, previous : Int, w : Int, total : 
 
 lemma extend_charge(m : Int, k : Int, d : Int, previous : Int, w : Int, total : Int) where {
   proof_ensure: extension(m,k,d,previous,w,total),
-} {}
+} {
+  if (m-1)*k <= d*previous && k <= d*w && total == previous+w {
+    proof_assert (m-1)*k+k <= d*previous+d*w
+    proof_assert m*k == (m-1)*k+k
+    proof_assert d*(previous+w) == d*previous+d*w
+    proof_assert d*total == d*(previous+w)
+  }
+}
 
 predicate endpoint_pays(k : Int, d : Int, last : Int, w : Int) {
   0 <= w && d <= last && k == d*w → k <= last*w
@@ -73,6 +110,45 @@ predicate majority(m : Int, k : Int, d : Int, w : Int) {
   0 < m && 0 < k && 0 < d && d < 2*m && m*k <= d*w → k < 2*w
 }
 
+#proof_import("int.Int")
+fn product(x : Int, y : Int) -> Int = "(*)"
+
+#proof_import("int.Int")
+predicate less_than(x : Int, y : Int) = "(<)"
+
+#proof_import("int.Int")
+predicate at_most(x : Int, y : Int) = "(<=)"
+
+lemma strict_product(x : Int, y : Int, factor : Int) where {
+  proof_require: less_than(0,factor),
+  proof_require: less_than(x,y),
+  proof_ensure: less_than(product(x,factor),product(y,factor)),
+} {}
+
+lemma product_order(x : Int, y : Int, factor : Int) where {
+  proof_require: less_than(0,factor),
+  proof_require: at_most(x,y),
+  proof_ensure: at_most(product(factor,x),product(factor,y)),
+} {}
+
+lemma scale_strict(x : Int, y : Int, factor : Int) where {
+  proof_require: 0 < factor,
+  proof_require: x < y,
+  proof_ensure: x*factor < y*factor,
+} {
+  strict_product(x,y,factor)
+  proof_assert x*factor == product(x,factor) && y*factor == product(y,factor)
+}
+
+lemma scale_order(x : Int, y : Int, factor : Int) where {
+  proof_require: 0 < factor,
+  proof_require: x <= y,
+  proof_ensure: factor*x <= factor*y,
+} {
+  product_order(x,y,factor)
+  proof_assert factor*x == product(factor,x) && factor*y == product(factor,y)
+}
+
 lemma more_than_half(m : Int, k : Int, d : Int, w : Int) where {
   proof_require: 0 < m,
   proof_require: 0 < k,
@@ -82,8 +158,9 @@ lemma more_than_half(m : Int, k : Int, d : Int, w : Int) where {
   proof_ensure: k < 2*w,
 } {
   proof_assert 0 < w
-  proof_assert d*w < (2*m)*w
-  proof_assert m*k < m*(2*w)
+  scale_strict(d,2*m,w)
+  proof_assert (2*m)*w == m*(2*w)
+  if 2*w <= k { scale_order(2*w,k,m) }
 }
 
 lemma strict_majority(m : Int, k : Int, d : Int, w : Int) where {
@@ -195,3 +272,12 @@ pub lemma thin_alternative(keys : FixedArray[Int], jobs : FixedArray[Int], rows 
   }
 }
 
+
+
+predicate equivalent_weight(m : Int, k : Int, d : Int, w : Int, actual : Int) {
+  m*k <= d*w && actual == w → m*k <= d*actual
+}
+
+lemma substitute_weight(m : Int, k : Int, d : Int, w : Int, actual : Int) where {
+  proof_ensure: equivalent_weight(m,k,d,w,actual),
+} {}

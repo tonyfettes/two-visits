@@ -35,6 +35,12 @@ lemma canonical_end(keys : FixedArray[Int], jobs : FixedArray[Int], rows : Fixed
   proof_ensure: keys[jobs[hi-1]] == rows[hi-1],
 } {
   proof_assert @runs.ends_run(rows,hi)
+  proof_assert 0 <= hi-1 && hi-1 < rows.length()
+  proof_assert @reservation.canonical_suffix(keys,jobs,rows,0)
+  proof_assert hi == rows.length() || rows[hi]-rows[hi-1] != 1
+  proof_assert @reservation.ends_run(rows,(hi-1)+1)
+  proof_assert @reservation.ends_at_deadline(keys,jobs,rows,hi-1)
+  proof_assert rows[hi-1] == keys[jobs[hi-1]]
 }
 
 lemma increasing(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], k : Int, lo : Int, hi : Int) where {
@@ -47,6 +53,15 @@ lemma increasing(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArr
 
 pub predicate copies_slice(keys : FixedArray[Int], jobs : FixedArray[Int], ds : FixedArray[Int], start : Int, hi : Int) {
   @scatter.copies_slice(keys,jobs,ds,start,hi)
+}
+
+lemma shorten_slice(keys : FixedArray[Int], jobs : FixedArray[Int], ds : FixedArray[Int], start : Int, n : Int) where {
+  proof_require: copies_slice(keys,jobs,ds,start,n),
+  proof_ensure: copies_slice(keys,jobs,ds,start,n-1),
+} {
+  proof_assert @scatter.copies_slice(keys,jobs,ds,start,n)
+  proof_assert ∀ j : Int, 0 <= j && j < n → ds[j] == keys[jobs[start+j]]
+  proof_assert @scatter.copies_slice(keys,jobs,ds,start,n-1)
 }
 
 pub predicate same_slice_weight(keys : FixedArray[Int], jobs : FixedArray[Int], ds : FixedArray[Int], k : Int, lo : Int, n : Int) {
@@ -63,10 +78,13 @@ pub lemma subweights(keys : FixedArray[Int], jobs : FixedArray[Int], rows : Fixe
   proof_ensure: same_slice_weight(keys,jobs,ds,k,lo,n),
 } {
   if n > 0 {
+    shorten_slice(keys,jobs,ds,lo,n)
     subweights(keys,jobs,rows,ds,k,lo,n-1)
-    ordered_at(keys,jobs,lo+n-1,rows.length()-1)
+    proof_assert @runs.stopped_peeling(keys,jobs,rows.length())
+    proof_assert @order.sorted_indices(keys,jobs)
+    proof_assert lo+n-1 == lo+(n-1)
+    @runs.establish_core_key(keys,jobs,rows,k,lo+n-1)
     copied_at(keys,jobs,ds,lo,n,n-1)
-    proof_assert keys[jobs[rows.length()-1]] < 2*rows.length()-1
     proof_assert keys[jobs[lo+n-1]] < 2*keys.length()
     proof_assert @density.weight(keys,k,jobs[lo+n-1]) == k / keys[jobs[lo+n-1]]
     proof_assert ds[n-1] == keys[jobs[lo+n-1]]
@@ -86,15 +104,16 @@ lemma slice_entry(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedAr
   proof_ensure: ds[i] <= rows[hi-1],
   proof_ensure: k == ds[i] * @heavy.weight(ds,k,i),
 } {
-  proof_assert lo <= lo+i && lo+i < hi
+  proof_assert 0 <= lo && lo <= lo+i && lo+i < hi && hi <= rows.length()
+  @runs.establish_core_key(keys,jobs,rows,k,lo+i)
+  @runs.establish_day(keys,jobs,rows,k,lo,hi,lo+i)
+  proof_assert @order.positions(keys,jobs)
+  proof_assert hi <= rows.length() && rows.length() <= keys.length() && keys.length() == jobs.length()
   proof_assert ds[i] == keys[jobs[lo+i]]
   proof_assert rows[hi-1]-(hi-lo)+i+1 == rows[lo+i]
   proof_assert rows[lo+i] <= keys[jobs[lo+i]]
-  ordered_at(keys,jobs,lo+i,hi-1)
-  canonical_end(keys,jobs,rows,lo,hi)
-  ordered_at(keys,jobs,lo+i,rows.length()-1)
   proof_assert keys[jobs[lo+i]] < 2*keys.length()
-  multiple_at(keys,k,jobs[lo+i])
+  proof_assert @density.is_multiple(k,ds[i])
   proof_assert @heavy.weight(ds,k,i) == k / ds[i]
 }
 
@@ -150,6 +169,9 @@ pub lemma slice_admissible(keys : FixedArray[Int], jobs : FixedArray[Int], rows 
   proof_assert ∀ i : Int, 0 <= i && i < ds.length() → ds[i] <= rows[hi-1]
   proof_assert ∀ i : Int, 0 <= i && i < ds.length() → k == ds[i] * @heavy.weight(ds,k,i)
   proof_assert @order.sorted_indices(keys,jobs)
+  proof_assert @order.positions(keys,jobs)
+  proof_assert hi <= rows.length() && rows.length() <= keys.length()
+  proof_assert keys.length() == jobs.length()
   proof_assert lo+ds.length() <= jobs.length()
   sorted_slice(keys,jobs,ds,lo)
 }
@@ -354,7 +376,8 @@ lemma calendar_pair(keys : FixedArray[Int], jobs : FixedArray[Int], rows : Fixed
   proof_require: j < rows.length(),
   proof_ensure: rows[i] < rows[j],
 } {
-  proof_assert rows[i]+(j-i) <= rows[j]
+  proof_assert @reservation.canonical_suffix(keys,jobs,rows,0)
+  proof_assert @reservation.ordered_pair(keys,jobs,rows,i,j)
 }
 
 pub lemma assembled_layout(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], k : Int) where {

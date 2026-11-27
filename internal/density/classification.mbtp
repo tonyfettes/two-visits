@@ -8,8 +8,13 @@ lemma rescale_term(d : Int, k : Int, l : Int) where {
   proof_require: is_multiple(l,d),
   proof_ensure: cross_term(d,k,l),
 } {
-  proof_assert (k/d)*l == (k/d)*((l/d)*d)
-  proof_assert (l/d)*k == (l/d)*((k/d)*d)
+  proof_assert l == d*(l/d)
+  proof_assert k == d*(k/d)
+  proof_assert l == (l/d)*d
+  proof_assert k == (k/d)*d
+  scaled_factor(l/d,d,l,k/d)
+  scaled_factor(k/d,d,k,l/d)
+  proof_assert ((k/d)*(l/d))*d == ((l/d)*(k/d))*d
 }
 
 predicate cross_step(x : Int, y : Int, term : Int, other : Int, k : Int, l : Int, total : Int, nextsum : Int) {
@@ -29,7 +34,8 @@ lemma rescale_sum(ds : FixedArray[@natural.Nat], k : Int, l : Int, n : Int) wher
 } {
   if n > 0 {
     rescale_sum(ds,k,l,n-1)
-    proof_assert is_multiple(k,@natural.value(ds[n-1])) && is_multiple(l,@natural.value(ds[n-1]))
+    common_term(ds,n,k,n-1)
+    common_term(ds,n,l,n-1)
     proof_assert cross_term(@natural.value(ds[n-1]),k,l)
     proof_assert scaled_weight(ds,k,n-1)*l == scaled_weight(ds,l,n-1)*k
     proof_assert weight_sum(ds,k,n) == weight_sum(ds,k,n-1)+scaled_weight(ds,k,n-1)
@@ -46,7 +52,17 @@ predicate same_comparison(x : Int, k : Int, y : Int, l : Int) {
 
 lemma compare_products(x : Int, k : Int, y : Int, l : Int) where {
   proof_ensure: same_comparison(x,k,y,l),
-} {}
+} {
+  if 0 < k && 0 < l && x*l == y*k {
+    if x <= k {
+      multiply_mono(x,k,l)
+      if l < y { multiply_strict(l,y,k) }
+    } else {
+      multiply_strict(k,x,l)
+      if y <= l { multiply_mono(y,l,k) }
+    }
+  }
+}
 
 lemma scale_independent(ds : FixedArray[@natural.Nat], k : Int, l : Int) where {
   proof_require: common_den(ds,ds.length(),k),

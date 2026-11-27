@@ -8,7 +8,7 @@ pub fn key_weight_sum(keys : FixedArray[Int], k : Int, n : Int) -> Int {
   sum_terms(i => weight(keys, k, i), 0, n)
 }
 
-predicate exact_core_key(d : Int, cap : Int, k : Int) {
+pub predicate exact_core_key(d : Int, cap : Int, k : Int) {
   d < cap → is_multiple(k, d)
 }
 
@@ -36,6 +36,27 @@ lemma normalized_weight(raw : FixedArray[@natural.Nat], keys : FixedArray[Int], 
   proof_assert keys[i] == clip_value(@natural.value(raw[i]), 2 * keys.length())
 }
 
+predicate bounded_weights(raw : FixedArray[@natural.Nat], keys : FixedArray[Int], k : Int) {
+  ∀ i : Int, 0 <= i && i < keys.length() → weight(keys,k,i) <= scaled_weight(raw,k,i)
+}
+
+lemma normalized_sum(raw : FixedArray[@natural.Nat], keys : FixedArray[Int], k : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: 0 <= n,
+  proof_require: n <= keys.length(),
+  proof_require: bounded_weights(raw,keys,k),
+  proof_ensure: key_weight_sum(keys,k,n) <= weight_sum(raw,k,n),
+} {
+  if n > 0 {
+    normalized_sum(raw,keys,k,n-1)
+    proof_assert weight(keys,k,n-1) <= scaled_weight(raw,k,n-1)
+    proof_assert key_weight_sum(keys,k,n) == key_weight_sum(keys,k,n-1)+weight(keys,k,n-1)
+    weight_step(raw,k,n-1)
+  } else {
+    proof_assert key_weight_sum(keys,k,0) == 0 && weight_sum(raw,k,0) == 0
+  }
+}
+
 lemma normalized_instance(raw : FixedArray[@natural.Nat], keys : FixedArray[Int], k : Int) where {
   proof_require: raw.length() == keys.length(),
   proof_require: keys.length() <= 1073741823,
@@ -45,7 +66,7 @@ lemma normalized_instance(raw : FixedArray[@natural.Nat], keys : FixedArray[Int]
   proof_ensure: admissible_keys(keys, k),
 } {
   proof_assert ∀ i : Int, 0 <= i && i < keys.length() → weight(keys, k, i) <= scaled_weight(raw, k, i)
-  proof_assert key_weight_sum(keys, k, keys.length()) <= weight_sum(raw, k, raw.length())
+  normalized_sum(raw,keys,k,keys.length())
 }
 
 pub predicate valid_instance(raw : FixedArray[@natural.Nat], keys : FixedArray[Int], scale : Int) {

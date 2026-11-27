@@ -1,18 +1,35 @@
 // Functional array updates describe the post-state of the corresponding store.
-#proof_import("array.Array")
-fn updated(a : FixedArray[Int], i : Int, v : Int) -> FixedArray[Int] = "([<-])"
+pub fn store(a : FixedArray[Int], i : Int, v : Int) -> FixedArray[Int] { @ops.after_store(a,i,v) }
 
-pub fn store(a : FixedArray[Int], i : Int, v : Int) -> FixedArray[Int] { updated(a,i,v) }
+lemma stored_element(a : FixedArray[Int], i : Int, v : Int) where {
+  proof_ensure: store(a,i,v).length() == a.length(),
+  proof_ensure: store(a,i,v)[i] == v,
+} {
+  proof_assert @ops.after_store(a,i,v)[i] == v
+}
+
+lemma other_element(a : FixedArray[Int], i : Int, v : Int, j : Int) where {
+  proof_require: i != j,
+  proof_ensure: store(a,i,v)[j] == a[j],
+} {
+  proof_assert @ops.after_store(a,i,v)[j] == a[j]
+}
 
 lemma copy_job(row_jobs : FixedArray[Int], jobs : FixedArray[Int], i : Int) where {
   proof_require: identity_slice(row_jobs,jobs,i),
   proof_ensure: identity_slice(store(row_jobs,i,jobs[i]),jobs,i+1),
-} {}
+} {
+  proof_assert store(row_jobs,i,jobs[i])[i] == jobs[i]
+  proof_assert ∀ j : Int, 0 <= j && j < i → store(row_jobs,i,jobs[i])[j] == jobs[j]
+}
 
 lemma copy_deadline(keys : FixedArray[Int], jobs : FixedArray[Int], ds : FixedArray[Int], lo : Int, i : Int) where {
   proof_require: copies_slice(keys,jobs,ds,lo,i),
   proof_ensure: copies_slice(keys,jobs,store(ds,i,keys[jobs[lo+i]]),lo,i+1),
-} {}
+} {
+  proof_assert store(ds,i,keys[jobs[lo+i]])[i] == keys[jobs[lo+i]]
+  proof_assert ∀ j : Int, 0 <= j && j < i → store(ds,i,keys[jobs[lo+i]])[j] == keys[jobs[lo+j]]
+}
 
 lemma scatter_entry(row_jobs : FixedArray[Int], jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int, i : Int) where {
   proof_require: rank_table(ranks),
@@ -22,6 +39,10 @@ lemma scatter_entry(row_jobs : FixedArray[Int], jobs : FixedArray[Int], ranks : 
   proof_ensure: scattered(store(row_jobs,lo+ranks[i]-1,jobs[lo+i]),jobs,ranks,lo,i+1),
 } {
   proof_assert ∀ j : Int, 0 <= j && j < i → ranks[i] != ranks[j]
+  proof_assert store(row_jobs,lo+ranks[i]-1,jobs[lo+i])[lo+ranks[i]-1] == jobs[lo+i]
+  proof_assert ∀ j : Int, 0 <= j && j < i → store(row_jobs,lo+ranks[i]-1,jobs[lo+i])[lo+ranks[j]-1] == row_jobs[lo+ranks[j]-1]
+  proof_assert ∀ j : Int, 0 <= j && j < i → store(row_jobs,lo+ranks[i]-1,jobs[lo+i])[lo+ranks[j]-1] == jobs[lo+j]
+  proof_assert ∀ j : Int, 0 <= j && j < i+1 → store(row_jobs,lo+ranks[i]-1,jobs[lo+i])[lo+ranks[j]-1] == jobs[lo+j]
 }
 
 lemma scatter_frame(row_jobs : FixedArray[Int], jobs : FixedArray[Int], lo : Int, hi : Int, i : Int, v : Int) where {
@@ -29,7 +50,11 @@ lemma scatter_frame(row_jobs : FixedArray[Int], jobs : FixedArray[Int], lo : Int
   proof_require: lo <= i,
   proof_require: i < hi,
   proof_ensure: same_outside(store(row_jobs,i,v),jobs,lo,hi),
-} {}
+} {
+  proof_assert store(row_jobs,i,v).length() == row_jobs.length()
+  proof_assert ∀ j : Int, outside_span(lo,hi,j) → j != i
+  proof_assert ∀ j : Int, outside_span(lo,hi,j) → store(row_jobs,i,v)[j] == row_jobs[j]
+}
 
 lemma outside_original(row_jobs : FixedArray[Int], jobs : FixedArray[Int], n : Int, lo : Int, hi : Int) where {
   proof_require: identity_slice(row_jobs,jobs,n),

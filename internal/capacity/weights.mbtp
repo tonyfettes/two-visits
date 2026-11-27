@@ -1,0 +1,110 @@
+lemma product_nonnegative(x : Int, y : Int) where {
+  proof_require: 0 <= x,
+  proof_require: 0 <= y,
+  proof_ensure: 0 <= x*y,
+} {}
+
+predicate scaled_order(a : Int, b : Int, w : Int) {
+  a <= b && 0 <= w → a*w <= b*w
+}
+lemma scaled_order_rule(a : Int, b : Int, w : Int) where { proof_ensure: scaled_order(a,b,w), } {
+  if a <= b && 0 <= w {
+    product_nonnegative(b-a,w)
+    proof_assert (b-a)*w == b*w-a*w
+  }
+}
+
+lemma multiply_order(a : Int, b : Int, w : Int) where {
+  proof_require: a <= b,
+  proof_require: 0 <= w,
+  proof_ensure: a*w <= b*w,
+  proof_ensure: w*a <= w*b,
+} {
+  proof_assert scaled_order(a,b,w)
+}
+
+predicate additive_count(p : (Int) -> Bool, lo : Int, mid : Int, hi : Int) {
+  lo <= mid && mid <= hi → count_if(p,lo,hi) == count_if(p,lo,mid)+count_if(p,mid,hi)
+}
+
+lemma count_additive(p : (Int) -> Bool, lo : Int, mid : Int, hi : Int) where {
+  proof_ensure: additive_count(p,lo,mid,hi),
+} {}
+
+// A small gap may use any remaining row. By its cutoff date the block
+// already has enough proportional capacity to pay for that row's rank.
+lemma small_gap_charge(h : Int, m : Int, r : Int, w : Int, den : Int,
+                       budget : Int, gap : Int, u : Int) where {
+  proof_require: 0 <= w,
+  proof_require: w <= den,
+  proof_require: r <= m,
+  proof_require: budget == (h + m) * w - m * den,
+  proof_require: gap * w <= budget,
+  proof_require: (h + m) + (h + r) - gap <= u,
+  proof_ensure: (h + m) * w + r * den <= u * w,
+} {
+  proof_assert 0 <= m - r
+  proof_assert 0 <= den - w
+  product_nonnegative(m-r,den-w)
+  proof_assert (h+r)*w-r*den-budget == (m-r)*(den-w)
+  proof_assert 0 <= (h+r)*w-r*den-budget
+  proof_assert r * den + budget <= (h + r) * w
+  multiply_order(h+m+h+r-gap,u,w)
+  proof_assert (h+m+h+r-gap)*w == (h+m)*w+(h+r)*w-gap*w
+}
+
+predicate small_is_paid(h : Int, m : Int, r : Int, w : Int, den : Int, gap : Int, v : Int) {
+  0 <= w && w <= den && r <= m && gap*w <= (h+m)*w-m*den && h+r-gap <= v → r*den <= v*w
+}
+
+lemma pay_small(h : Int, m : Int, r : Int, w : Int, den : Int, gap : Int, v : Int) where {
+  proof_ensure: small_is_paid(h,m,r,w,den,gap,v),
+} {
+  if 0 <= w && w <= den && r <= m && gap*w <= (h+m)*w-m*den && h+r-gap <= v {
+    small_gap_charge(h,m,r,w,den,(h+m)*w-m*den,gap,h+m+v)
+    proof_assert (h+m+v)*w == (h+m)*w+v*w
+  }
+}
+
+predicate reassociate(a : Int, b : Int, c : Int) {
+  (a*b)*c == (a*c)*b && (a*b)*c == a*(b*c) && (a*b)*c == (b*c)*a
+}
+lemma triple_product(a : Int, b : Int, c : Int) where {
+  proof_ensure: reassociate(a,b,c),
+} {}
+
+predicate empty_count(p : (Int) -> Bool, a : Int, b : Int) {
+  (∀ i : Int, a <= i && i < b → !p(i)) → count_if(p,a,b) == 0
+}
+lemma empty_interval(p : (Int) -> Bool, a : Int, b : Int) where {
+  proof_ensure: empty_count(p,a,b),
+} {}
+
+predicate upper_strict(a : Int, b : Int, c : Int) { a <= b && b < c → a < c }
+lemma chain_strict(a : Int, b : Int, c : Int) where { proof_ensure: upper_strict(a,b,c), } {}
+
+predicate lower_strict(a : Int, b : Int, c : Int) { a < b && b <= c → a < c }
+lemma strict_chain(a : Int, b : Int, c : Int) where { proof_ensure: lower_strict(a,b,c), } {}
+
+predicate replace_factor(a : Int, b : Int, c : Int) { a == b → a*c == b*c }
+lemma same_factor(a : Int, b : Int, c : Int) where { proof_ensure: replace_factor(a,b,c), } {}
+
+predicate replace_total(a : Int, b : Int, c : Int, den : Int) { a == b → (a+c)*den == (b+c)*den }
+lemma same_total(a : Int, b : Int, c : Int, den : Int) where { proof_ensure: replace_total(a,b,c,den), } {}
+
+predicate upper_bound(a : Int, b : Int, c : Int) { a <= b && b <= c → a <= c }
+lemma chain_bounds(a : Int, b : Int, c : Int) where { proof_ensure: upper_bound(a,b,c), } {}
+
+predicate positive_sum(a : Int, b : Int) { 0 <= a && 0 < b → 0 < a+b }
+lemma sum_positive(a : Int, b : Int) where { proof_ensure: positive_sum(a,b), } {}
+
+// Before the last day, a positive weight gives a strictly negative rank cutoff.
+lemma negative_offset(h : Int, m : Int, u : Int, w : Int) where {
+  proof_require: u < h+m,
+  proof_require: 0 < w,
+  proof_ensure: (u-h-m)*w < 0,
+} {
+  product_nonnegative(h+m-u-1,w)
+  proof_assert 0 <= (h+m-u-1)*w
+  proof_assert (u-h-m)*w == -w-(h+m-u-1)*w
+}

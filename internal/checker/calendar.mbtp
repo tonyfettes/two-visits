@@ -1,0 +1,36 @@
+// A calendar prefix can grow by one day. Earlier entries keep their witnesses.
+lemma covered_day(word : FixedArray[Int], first : FixedArray[Int], second : FixedArray[Int], t : Int, j : Int) where {
+  proof_require: @edf.covers_prefix(word,first,second,t),
+  proof_require: 0 <= word[t],
+  proof_require: word[t] < first.length(),
+  proof_require: @edf.is_visit(t,first[word[t]],second[word[t]]),
+  proof_require: 0 <= j,
+  proof_require: j < t+1,
+  proof_ensure: 0 <= word[j],
+  proof_ensure: word[j] < first.length(),
+  proof_ensure: @edf.is_visit(j,first[word[j]],second[word[j]]),
+} {
+  if j < t {
+    proof_assert 0 <= word[j] && word[j] < first.length()
+    proof_assert @edf.is_visit(j,first[word[j]],second[word[j]])
+  } else { proof_assert j == t }
+}
+
+// One successful iteration checks precisely the next calendar entry.
+lemma checked_day(word : FixedArray[Int], first : FixedArray[Int], second : FixedArray[Int], t : Int) where {
+  proof_require: @edf.covers_prefix(word,first,second,t),
+  proof_require: 0 <= word[t],
+  proof_require: word[t] < first.length(),
+  proof_require: @edf.is_visit(t,first[word[t]],second[word[t]]),
+  proof_ensure: @edf.covers_prefix(word,first,second,t+1),
+} {}
+
+lemma visits_for_job(word : FixedArray[Int], first : FixedArray[Int], second : FixedArray[Int], job : Int, day : Int) where {
+  proof_require: @edf.covers_prefix(word,first,second,word.length()),
+  proof_require: 0 <= day,
+  proof_require: day < word.length(),
+  proof_require: word[day] == job,
+  proof_ensure: @edf.is_visit(day,first[job],second[job]),
+} {
+  proof_assert @edf.is_visit(day,first[word[day]],second[word[day]])
+}

@@ -31,7 +31,7 @@ pub predicate remaining_small(ds : FixedArray[Int], last : Int, w : Int, b : Int
   @geometry.remaining_small(ds, last, w, b, n)
 }
 
-predicate measured(ds : FixedArray[Int], last : Int, k : Int, w : @natural.Nat, b : @natural.Nat) {
+pub predicate measured(ds : FixedArray[Int], last : Int, k : Int, w : @natural.Nat, b : @natural.Nat) {
   @natural.value(w) == @geometry.weights(ds,k,ds.length()) &&
   @natural.value(b) == @geometry.gap_budget(ds,last,k,ds.length()) &&
   @natural.value(b) == last * @natural.value(w) - ds.length()*k

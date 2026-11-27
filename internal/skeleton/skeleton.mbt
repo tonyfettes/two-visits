@@ -54,6 +54,8 @@ fn fill(
   let result = @ops.make(m, size, -1, m[0])
   let limit = @ops.length(m, result, m[0])
   @ops.tick(m, m[0]) // Final range check.
+  proof_assert boundary(rows, 0, 0)
+  proof_assert reserved_before(rows, 0) == 0
   for day in 0..<limit; r = 0 {
     @ops.charge(m, 2, m[0]) // Range check and increment.
     let reserved = is_reserved(rows, core, r, day, m, m[0])

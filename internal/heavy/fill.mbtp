@@ -1,0 +1,104 @@
+// The sweep has consumed 'used' large ranks and assigned each small job before 'next'.
+// Exactly those two ranges have ranks no greater than the day just processed.
+predicate swept(ranks : FixedArray[Int], large : Int, used : Int, next : Int, day : Int) {
+  (∀ j : Int, 0 <= j && j < used → ranks[j] <= day) &&
+  (∀ j : Int, used <= j && j < large → day < ranks[j]) &&
+  (∀ j : Int, large <= j && j < next → ranks[j] <= day)
+}
+
+lemma ranks_separate(ranks : FixedArray[Int], large : Int, a : Int, b : Int) where {
+  proof_require: @geometry.increasing(ranks,large),
+  proof_require: 0 <= a,
+  proof_require: a < b,
+  proof_require: b < large,
+  proof_ensure: ranks[a] < ranks[b],
+} {
+  proof_assert ranks[a]+b-a <= ranks[b]
+}
+
+lemma start_sweep(ds : FixedArray[Int], last : Int, ranks : FixedArray[Int], large : Int) where {
+  proof_require: @geometry.fits(ds,last,ranks,large),
+  proof_require: @geometry.increasing(ranks,large),
+  proof_ensure: swept(ranks,large,0,large,0),
+  proof_ensure: @geometry.distinct(ranks,large),
+} {
+  proof_assert ∀ j : Int, 0 <= j && j < large → 1 <= ranks[j]
+  proof_assert ∀ a : Int, ∀ b : Int, 0 <= a && a < b && b < large → ranks[a] < ranks[b]
+}
+
+lemma skip_occupied(ranks : FixedArray[Int], large : Int, used : Int, next : Int, i : Int) where {
+  proof_require: 0 <= used,
+  proof_require: used < large,
+  proof_require: swept(ranks,large,used,next,i),
+  proof_require: @geometry.increasing(ranks,large),
+  proof_require: ranks[used] == i+1,
+  proof_ensure: swept(ranks,large,used+1,next,i+1),
+} {
+  proof_assert ∀ j : Int, used < j && j < large → ranks[used] < ranks[j]
+}
+
+// Keep the quantified witnesses together when applying the room bound in the sweep.
+predicate room_for_free(ranks : FixedArray[Int], ds : FixedArray[Int], last : Int, large : Int, used : Int, i : Int) {
+  @geometry.fits(ds,last,ranks,large) && @geometry.increasing(ranks,large) &&
+  free_rank(ranks,large,used,i+1) && 0 <= used && used <= large && i < ds.length() →
+  large+i-used < ds.length()
+}
+
+lemma free_rank_has_room(ranks : FixedArray[Int], ds : FixedArray[Int], last : Int, large : Int, used : Int, i : Int) where {
+  proof_require: 0 <= used,
+  proof_require: used <= large,
+  proof_require: i < ds.length(),
+  proof_require: @geometry.fits(ds,last,ranks,large),
+  proof_require: @geometry.increasing(ranks,large),
+  proof_require: free_rank(ranks,large,used,i+1),
+  proof_ensure: large+i-used < ds.length(),
+  proof_ensure: room_for_free(ranks,ds,last,large,used,i),
+} {
+  if used < large {
+    proof_assert used <= large-1 && large-1 < large
+    proof_assert ranks[used] + (large-1) - used <= ranks[large-1]
+    proof_assert ranks[large-1] <= ds.length()
+    proof_assert i+1 < ranks[used]
+  }
+}
+
+predicate free_rank(ranks : FixedArray[Int], large : Int, used : Int, day : Int) {
+  used == large || day < ranks[used]
+}
+
+lemma unused_at(ranks : FixedArray[Int], large : Int, used : Int, next : Int, i : Int, j : Int) where {
+  proof_require: 0 <= used,
+  proof_require: used <= large,
+  proof_require: 0 <= j,
+  proof_require: j < next,
+  proof_require: swept(ranks,large,used,next,i),
+  proof_require: @geometry.increasing(ranks,large),
+  proof_require: free_rank(ranks,large,used,i+1),
+  proof_ensure: ranks[j] != i+1,
+} {
+  if j < used { proof_assert ranks[j] <= i }
+  else { if j < large {
+    proof_assert ranks[used] + j - used <= ranks[j]
+  } else { proof_assert ranks[j] <= i } }
+}
+
+lemma place_free(ranks : FixedArray[Int], large : Int, used : Int, next : Int, i : Int) where {
+  proof_require: 0 <= used,
+  proof_require: used <= large,
+  proof_require: large <= next,
+  proof_require: swept(ranks,large,used,next,i),
+  proof_require: @geometry.increasing(ranks,large),
+  proof_require: @geometry.distinct(ranks,next),
+  proof_require: free_rank(ranks,large,used,i+1),
+  proof_ensure: swept(@geometry.store(ranks,next,i+1),large,used,next+1,i+1),
+  proof_ensure: @geometry.distinct(@geometry.store(ranks,next,i+1),next+1),
+} {
+  proof_assert ∀ j : Int, 0 <= j && j < next → ranks[j] != i+1
+  proof_assert ∀ j : Int, used <= j && j < large → i+1 < ranks[j]
+  proof_assert @geometry.same_prefix(ranks,@geometry.store(ranks,next,i+1),next)
+  proof_assert ∀ j : Int, 0 <= j && j < next → @geometry.store(ranks,next,i+1)[j] == ranks[j]
+  proof_assert @geometry.store(ranks,next,i+1)[next] == i+1
+  proof_assert ∀ j : Int, 0 <= j && j < used → @geometry.store(ranks,next,i+1)[j] <= i+1
+  proof_assert ∀ j : Int, used <= j && j < large → i+1 < @geometry.store(ranks,next,i+1)[j]
+  proof_assert ∀ j : Int, large <= j && j < next+1 → @geometry.store(ranks,next,i+1)[j] <= i+1
+}

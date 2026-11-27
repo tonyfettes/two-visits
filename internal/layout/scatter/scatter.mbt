@@ -117,6 +117,9 @@ pub fn scatter_rows(
     let d = @ops.sub(m, first, 1, m[0])
     let index = @ops.add(m, lo, i, m[0])
     let job = @ops.get(m, jobs, index, m[0])
+    proof_assert rank == ranks[i] && 1 <= rank && rank <= ranks.length()
+    proof_assert d == lo + ranks[i] - 1 && lo <= d && d < hi
+    proof_assert index == lo + i && job == jobs[lo + i]
     proof_assert scattered(store(row_jobs, d, job), jobs, ranks, lo, i + 1)
     proof_assert same_outside(store(row_jobs, d, job), jobs, lo, hi)
     @ops.charge(m, 2, m[0]) // Checked store.

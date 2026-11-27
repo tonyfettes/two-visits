@@ -8,6 +8,8 @@ import {
 // Values
 pub fn add(FixedArray[@natural.Nat], Int32, Int32, @natural.Nat) -> Int32
 
+pub fn after_store(FixedArray[Int32], Int32, Int32) -> FixedArray[Int32]
+
 pub fn charge(FixedArray[@natural.Nat], Int32, @natural.Nat) -> Unit
 
 pub fn div(FixedArray[@natural.Nat], Int32, Int32, @natural.Nat) -> Int32

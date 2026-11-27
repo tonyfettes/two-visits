@@ -48,10 +48,12 @@ fn count_days(
   let size = @ops.add(m, last, 1, m[0])
   let counts = @ops.make(m, size, 0, m[0])
   let limit = @ops.length(m, keys, m[0])
+  proof_assert counts.length() == last + 1 && limit == keys.length()
   @ops.tick(m, m[0]) // Final range check.
   for i in 0..<limit {
     @ops.charge(m, 2, m[0]) // Range check and increment.
     let key = @ops.get(m, keys, i, m[0])
+    proof_assert key == keys[i] && 0 <= keys[i] && keys[i] <= last
     proof_assert 0 <= key && key < counts.length()
     let previous = @ops.get(m, counts, key, m[0])
     let next = @ops.add(m, previous, 1, m[0])
@@ -89,6 +91,7 @@ fn compute_offsets(
   for key in 0..<limit; total = 0 {
     @ops.charge(m, 2, m[0]) // Range check and increment.
     let count = @ops.get(m, offsets, key, m[0])
+    proof_assert count == offsets[key] && key < offsets.length()
     proof_assert count == count_equal(keys, key, keys.length())
     @ops.charge(m, 2, m[0]) // Checked store.
     proof_assert histogram(
@@ -102,6 +105,8 @@ fn compute_offsets(
       store_bucket(offsets, key, total),
       key + 1,
     )
+    proof_assert bucket_start(keys, key + 1) ==
+      bucket_start(keys, key) + count_equal(keys, key, keys.length())
     offsets[key] = total
     proof_assert total + count == bucket_start(keys, key + 1)
     proof_assert histogram(keys, offsets, keys.length(), key + 1)
@@ -136,12 +141,19 @@ fn scatter_indices(
   let size = @ops.length(m, keys, m[0])
   let result = @ops.make(m, size, 0, m[0])
   let limit = @ops.length(m, keys, m[0])
+  proof_assert result.length() == keys.length() && limit == keys.length()
+  proof_assert ∀ k : Int32,
+    0 <= k && k < offsets.length() → count_equal(keys, k, 0) == 0
   @ops.tick(m, m[0]) // Final range check.
   for i in 0..<limit {
     @ops.charge(m, 2, m[0]) // Range check and increment.
     let key = @ops.get(m, keys, i, m[0])
+    proof_assert key == keys[i] && 0 <= key && key <= offsets.length() - 1
     proof_assert 0 <= key && key < offsets.length()
     let destination = @ops.get(m, offsets, key, m[0])
+    proof_assert destination == offsets[key]
+    proof_assert offsets[key] ==
+      bucket_start(keys, key) + count_equal(keys, key, i)
     proof_assert destination == rank(keys, i)
     proof_assert 0 <= destination && destination < keys.length()
     proof_assert ∀ j : Int32, 0 <= j && j < i → rank(keys, j) != destination

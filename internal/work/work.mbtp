@@ -32,8 +32,11 @@ predicate log_witness(n : Int, operations : Int, k : Int) {
   floor_log2(n,k) && operations <= 1536*n*k
 }
 
+predicate logarithmic_bound(n : Int, operations : Int) {
+  2 <= n → ∃ k : Int, log_witness(n,operations,k)
+}
+
 pub predicate bounded(n : Int, operations : Int) {
-  operations <= 1024*n + 512 &&
-  (2 <= n → ∃ k : Int, log_witness(n,operations,k))
+  operations <= 1024*n + 512 && logarithmic_bound(n,operations)
 }
 

@@ -24,6 +24,8 @@ pub fn gap_sum(FixedArray[Int32], Int32, Int32) -> Int32
 
 pub fn large_positions(FixedArray[Int32], Int32, FixedArray[Int32], Int32, Int32, Int32, Int32) -> Bool
 
+pub fn measured(FixedArray[Int32], Int32, Int32, @natural.Nat, @natural.Nat) -> Bool
+
 pub fn remaining_small(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Bool
 
 pub fn sum_steps(FixedArray[Int32], Int32, Int32, Int32) -> Unit

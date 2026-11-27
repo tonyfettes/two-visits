@@ -28,6 +28,8 @@ pub fn establish_core_key(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32
 
 pub fn establish_day(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32, Int32) -> Unit
 
+pub fn establish_reserved_end(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32) -> Unit
+
 pub fn establish_run_minimum(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Unit
 
 pub fn find_heavy_block(FixedArray[Int32], FixedArray[@natural.Nat], @natural.Nat) -> Block

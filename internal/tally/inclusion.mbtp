@@ -1,0 +1,7 @@
+pub predicate counts_included(p : (Int) -> Bool, q : (Int) -> Bool, n : Int) {
+  (∀ i : Int, 0 <= i && i < n && p(i) → q(i)) → count_if(p,0,n) <= count_if(q,0,n)
+}
+
+lemma count_included(p : (Int) -> Bool, q : (Int) -> Bool, n : Int) where {
+  proof_ensure: counts_included(p,q,n),
+} {}

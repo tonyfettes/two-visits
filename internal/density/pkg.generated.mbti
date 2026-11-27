@@ -20,6 +20,8 @@ pub fn common_den(FixedArray[@natural.Nat], Int32, Int32) -> Bool
 
 pub fn common_denominator(FixedArray[@natural.Nat], FixedArray[@natural.Nat], @natural.Nat) -> @natural.Nat
 
+pub fn exact_core_key(Int32, Int32, Int32) -> Bool
+
 pub fn fits_at_scale(FixedArray[@natural.Nat], FixedArray[Int32], @natural.Nat, FixedArray[@natural.Nat], @natural.Nat) -> Bool
 
 pub fn is_multiple(Int32, Int32) -> Bool

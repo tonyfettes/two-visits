@@ -14,6 +14,31 @@ lemma boundary_count(rows : FixedArray[Int], t : Int, r : Int) where {
   proof_assert @demand.row_date_count(rows,r,rows.length(),t) == 0
 }
 
+lemma advance_boundary_at(rows : FixedArray[Int], t : Int, r : Int, j : Int) where {
+  proof_require: increasing_rows(rows),
+  proof_require: boundary(rows,t,r),
+  proof_require: 0 <= j,
+  proof_require: j < rows.length(),
+  proof_require: r < rows.length(),
+  proof_require: rows[r] == t+1,
+  proof_ensure: (j < r+1) == (rows[j] <= t+1),
+} {
+  if j < r { proof_assert rows[j] <= t }
+  if r < j { proof_assert rows[r] < rows[j] }
+}
+
+lemma retain_boundary_at(rows : FixedArray[Int], t : Int, r : Int, j : Int) where {
+  proof_require: increasing_rows(rows),
+  proof_require: boundary(rows,t,r),
+  proof_require: r <= j,
+  proof_require: j < rows.length(),
+  proof_require: rows[r] != t+1,
+  proof_ensure: t+1 < rows[j],
+} {
+  proof_assert t < rows[r]
+  if r < j { proof_assert rows[r] < rows[j] }
+}
+
 lemma step_boundary(rows : FixedArray[Int], t : Int, r : Int) where {
   proof_require: increasing_rows(rows),
   proof_require: boundary(rows,t,r),
@@ -22,6 +47,8 @@ lemma step_boundary(rows : FixedArray[Int], t : Int, r : Int) where {
   boundary_count(rows,t,r)
   if r < rows.length() && rows[r] == t+1 {
     proof_assert ∀ j : Int, r < j && j < rows.length() → rows[r] < rows[j]
+    proof_assert ∀ j : Int, 0 <= j && j < r+1 → rows[j] <= t+1
+    proof_assert ∀ j : Int, r+1 <= j && j < rows.length() → t+1 < rows[j]
     proof_assert boundary(rows,t+1,r+1)
   } else {
     proof_assert ∀ j : Int, r <= j && j < rows.length() → t+1 < rows[j]
@@ -64,6 +91,10 @@ lemma at_row(rows : FixedArray[Int], i : Int) where {
   proof_ensure: reserved_before(rows,rows[i]-1) == i,
   proof_ensure: reserved_now(rows,rows[i]-1),
 } {
+  proof_assert ∀ j : Int, 0 <= j && j < i → rows[j] < rows[i]
+  proof_assert ∀ j : Int, i <= j && j < rows.length() → rows[i] <= rows[j]
+  proof_assert ∀ j : Int, 0 <= j && j < i → rows[j] <= rows[i]-1
+  proof_assert ∀ j : Int, i <= j && j < rows.length() → rows[i]-1 < rows[j]
   proof_assert boundary(rows,rows[i]-1,i)
 }
 

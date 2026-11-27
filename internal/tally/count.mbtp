@@ -6,7 +6,7 @@ pub predicate covered(p : (Int) -> Bool, a : (Int) -> Bool, b : (Int) -> Bool, n
   ∀ i : Int, 0 <= i && i < n && p(i) → a(i) || b(i)
 }
 
-lemma count_union(p : (Int) -> Bool, a : (Int) -> Bool, b : (Int) -> Bool, n : Int) where {
+pub lemma count_union(p : (Int) -> Bool, a : (Int) -> Bool, b : (Int) -> Bool, n : Int) where {
   proof_decrease: n,
   proof_require: 0 <= n,
   proof_require: covered(p, a, b, n),
@@ -18,7 +18,7 @@ lemma count_union(p : (Int) -> Bool, a : (Int) -> Bool, b : (Int) -> Bool, n : I
   }
 }
 
-predicate distinct_ranks(rank : (Int) -> Int, m : Int) {
+pub predicate distinct_ranks(rank : (Int) -> Int, m : Int) {
   ∀ i : Int, ∀ j : Int, 0 <= i && i < j && j < m → rank(i) != rank(j)
 }
 
@@ -66,8 +66,20 @@ lemma rank_count(rank : (Int) -> Int, m : Int, q : Int) where {
   }
 }
 
+pub fn scaled_filter(rank : (Int) -> Int, k : Int, x : Int) -> (Int) -> Bool {
+  i => rank(i)*k <= x
+}
+
+pub predicate scaled_test_at(rank : (Int) -> Int, k : Int, x : Int, i : Int) {
+  scaled_filter(rank,k,x)(i) == (rank(i)*k <= x)
+}
+
+pub lemma scaled_test(rank : (Int) -> Int, k : Int, x : Int, i : Int) where {
+  proof_ensure: scaled_test_at(rank,k,x,i),
+} {}
+
 pub fn scaled_ranks(rank : (Int) -> Int, m : Int, k : Int, x : Int) -> Int {
-  count_if(i => rank(i) * k <= x, 0, m)
+  count_if(scaled_filter(rank,k,x),0,m)
 }
 
 lemma threshold_count(rank : (Int) -> Int, m : Int, k : Int, q : Int, x : Int) where {

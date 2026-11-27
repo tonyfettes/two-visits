@@ -18,3 +18,15 @@ pub lemma active_gap(ds : FixedArray[Int], last : Int, k : Int, i : Int, w : Int
   proof_ensure: endpoint(ds,last,k,b,i) <= ds[i],
 } {
 }
+
+// Logical equality lets congruence substitute a converted integer directly
+// inside nonlinear products and divisions.
+#proof_import("int.Int")
+predicate same_integer(x : Int, y : Int) = "(=)"
+
+lemma value_equality(x : Int, y : Int) where {
+  proof_require: x == y,
+  proof_ensure: same_integer(x,y),
+} {}
+
+predicate integer_equality(x : Int, y : Int) { same_integer(x,y) }

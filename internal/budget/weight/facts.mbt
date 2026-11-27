@@ -23,9 +23,12 @@ pub fn measure(
   },
 } {
   for i in lo..<hi; weight = 0 {
+    proof_assert 0 < keys[jobs[i]]
+    let d = keys[jobs[i]]
+    proof_assert 0 < d
     proof_assert mass(keys, jobs, den, lo, i + 1) ==
       mass(keys, jobs, den, lo, i) + den / keys[jobs[i]]
-    continue weight + den / keys[jobs[i]]
+    continue weight + den / d
   } nobreak {
     weight
   } where {

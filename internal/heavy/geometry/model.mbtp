@@ -61,6 +61,16 @@ pub fn desired_rank(ds : FixedArray[Int], last : Int, k : Int, b : Int, i : Int)
   larger(i + 1, endpoint(ds,last,k,b,i) - (last-ds.length()))
 }
 
+pub predicate maximum_rank(original : Int, shifted : Int, chosen : Int) {
+  if shifted <= original { chosen == original } else { chosen == shifted }
+}
+
+pub lemma desired_rank_choice(ds : FixedArray[Int], last : Int, k : Int, b : Int, i : Int) where {
+  proof_ensure: maximum_rank(i+1,endpoint(ds,last,k,b,i)-(last-ds.length()),desired_rank(ds,last,k,b,i)),
+} {
+  proof_assert desired_rank(ds,last,k,b,i) == larger(i+1,endpoint(ds,last,k,b,i)-(last-ds.length()))
+}
+
 pub predicate classified(ds : FixedArray[Int], last : Int, k : Int, w : Int, b : Int) {
   admissible(ds,last,k) && w == weights(ds,k,ds.length()) && b == gap_budget(ds,last,k,ds.length())
 }

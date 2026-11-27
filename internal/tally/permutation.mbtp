@@ -25,6 +25,31 @@ lemma marked_step(rank : (Int) -> Int, mark : (Int) -> Bool, yes : Bool, m : Int
   }
 }
 
+// Raising the cutoff past an unmarked rank changes no indicator.
+lemma skip_unmarked(rank : (Int) -> Int, mark : (Int) -> Bool, yes : Bool, q : Int, m : Int) where {
+  proof_decrease: m,
+  proof_require: 0 <= m,
+  proof_require: (mark(q) == yes) == false,
+  proof_ensure: marked_ranks(rank,mark,yes,q,m) == marked_ranks(rank,mark,yes,q-1,m),
+} {
+  if m > 0 {
+    skip_unmarked(rank,mark,yes,q,m-1)
+    if rank(m-1) == q {
+      proof_assert (mark(rank(m-1)) == yes) == false
+    } else {
+      proof_assert (rank(m-1) <= q) == (rank(m-1) <= q-1)
+    }
+    proof_assert selected(rank,mark,yes,q,m-1) == selected(rank,mark,yes,q-1,m-1)
+    if selected(rank,mark,yes,q,m-1) {
+      proof_assert marked_ranks(rank,mark,yes,q,m) == marked_ranks(rank,mark,yes,q,m-1)+1
+      proof_assert marked_ranks(rank,mark,yes,q-1,m) == marked_ranks(rank,mark,yes,q-1,m-1)+1
+    } else {
+      proof_assert marked_ranks(rank,mark,yes,q,m) == marked_ranks(rank,mark,yes,q,m-1)
+      proof_assert marked_ranks(rank,mark,yes,q-1,m) == marked_ranks(rank,mark,yes,q-1,m-1)
+    }
+  }
+}
+
 lemma marked_rank_bound(rank : (Int) -> Int, mark : (Int) -> Bool, yes : Bool, m : Int, q : Int) where {
   proof_decrease: q,
   proof_require: 0 <= m,
@@ -39,7 +64,7 @@ lemma marked_rank_bound(rank : (Int) -> Int, mark : (Int) -> Bool, yes : Bool, m
       marked_step(rank,mark,yes,m,q)
       proof_assert marked_values(mark,yes,q) == marked_values(mark,yes,q-1) + 1
     } else {
-      proof_assert marked_ranks(rank,mark,yes,q,m) == marked_ranks(rank,mark,yes,q-1,m)
+      skip_unmarked(rank,mark,yes,q,m)
     }
   } else {
     proof_assert marked_ranks(rank,mark,yes,0,m) == 0
@@ -57,9 +82,13 @@ lemma complement_ranks(rank : (Int) -> Int, mark : (Int) -> Bool, m : Int, n : I
     complement_ranks(rank,mark,m,n-1)
     proof_assert 1 <= rank(n-1) && rank(n-1) <= m
     if mark(rank(n-1)) {
-      proof_assert selected(rank,mark,true,m,n-1)
+      proof_assert selected(rank,mark,true,m,n-1) && !selected(rank,mark,false,m,n-1)
+      proof_assert marked_ranks(rank,mark,true,m,n) == marked_ranks(rank,mark,true,m,n-1)+1
+      proof_assert marked_ranks(rank,mark,false,m,n) == marked_ranks(rank,mark,false,m,n-1)
     } else {
-      proof_assert selected(rank,mark,false,m,n-1)
+      proof_assert selected(rank,mark,false,m,n-1) && !selected(rank,mark,true,m,n-1)
+      proof_assert marked_ranks(rank,mark,true,m,n) == marked_ranks(rank,mark,true,m,n-1)
+      proof_assert marked_ranks(rank,mark,false,m,n) == marked_ranks(rank,mark,false,m,n-1)+1
     }
   }
 }
@@ -72,14 +101,58 @@ lemma complement_values(mark : (Int) -> Bool, m : Int) where {
   if m > 0 { complement_values(mark,m-1) }
 }
 
+pub fn marked_by_rank(rank : (Int) -> Int, mark : (Int) -> Bool) -> (Int) -> Bool {
+  i => mark(rank(i))
+}
+
+// At the final cutoff every valid rank is eligible, leaving just the mark.
+lemma all_ranks_eligible(rank : (Int) -> Int, mark : (Int) -> Bool, m : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: row_ranks(rank,m),
+  proof_require: 0 <= n,
+  proof_require: n <= m,
+  proof_ensure: marked_ranks(rank,mark,true,m,n) == count_if(marked_by_rank(rank,mark),0,n),
+} {
+  if n > 0 {
+    all_ranks_eligible(rank,mark,m,n-1)
+    proof_assert rank(n-1) <= m
+    proof_assert marked_by_rank(rank,mark)(n-1) == mark(rank(n-1))
+    proof_assert selected(rank,mark,true,m,n-1) == mark(rank(n-1))
+    if mark(rank(n-1)) {
+      proof_assert marked_ranks(rank,mark,true,m,n) == marked_ranks(rank,mark,true,m,n-1)+1
+      proof_assert count_if(marked_by_rank(rank,mark),0,n) == count_if(marked_by_rank(rank,mark),0,n-1)+1
+    } else {
+      proof_assert marked_ranks(rank,mark,true,m,n) == marked_ranks(rank,mark,true,m,n-1)
+      proof_assert count_if(marked_by_rank(rank,mark),0,n) == count_if(marked_by_rank(rank,mark),0,n-1)
+    }
+  }
+}
+
+lemma all_marked_values(mark : (Int) -> Bool, m : Int) where {
+  proof_decrease: m,
+  proof_require: 0 <= m,
+  proof_ensure: marked_values(mark,true,m) == count_if(mark,1,m+1),
+} {
+  if m > 0 {
+    all_marked_values(mark,m-1)
+    if mark(m) {
+      proof_assert marked_values(mark,true,m) == marked_values(mark,true,m-1)+1
+      proof_assert count_if(mark,1,m+1) == count_if(mark,1,m)+1
+    } else {
+      proof_assert marked_values(mark,true,m) == marked_values(mark,true,m-1)
+      proof_assert count_if(mark,1,m+1) == count_if(mark,1,m)
+    }
+  }
+}
+
 pub predicate same_marked_count(rank : (Int) -> Int, mark : (Int) -> Bool, m : Int) {
-  count_if(i => mark(rank(i)),0,m) == count_if(mark,1,m+1)
+  count_if(marked_by_rank(rank,mark),0,m) == count_if(mark,1,m+1)
 }
 
 pub lemma permuted_count(rank : (Int) -> Int, mark : (Int) -> Bool, m : Int) where {
   proof_require: 0 <= m,
   proof_require: row_ranks(rank,m),
-  proof_ensure: count_if(i => mark(rank(i)),0,m) == count_if(mark,1,m+1),
+  proof_ensure: count_if(marked_by_rank(rank,mark),0,m) == count_if(mark,1,m+1),
   proof_ensure: same_marked_count(rank,mark,m),
 } {
   marked_rank_bound(rank,mark,true,m,m)
@@ -87,6 +160,6 @@ pub lemma permuted_count(rank : (Int) -> Int, mark : (Int) -> Bool, m : Int) whe
   complement_ranks(rank,mark,m,m)
   complement_values(mark,m)
   proof_assert marked_ranks(rank,mark,true,m,m) == marked_values(mark,true,m)
-  proof_assert marked_ranks(rank,mark,true,m,m) == count_if(i => mark(rank(i)),0,m)
-  proof_assert marked_values(mark,true,m) == count_if(mark,1,m+1)
+  all_ranks_eligible(rank,mark,m,m)
+  all_marked_values(mark,m)
 }

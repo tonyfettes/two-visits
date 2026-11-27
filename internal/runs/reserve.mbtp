@@ -17,3 +17,17 @@ pub predicate canonical_suffix(ds : FixedArray[Int], jobs : FixedArray[Int], row
 pub predicate late_enough(keys : FixedArray[Int], jobs : FixedArray[Int], core : Int) {
   ∀ i : Int, core <= i && i < jobs.length() → 2*i+1 <= keys[jobs[i]]
 }
+
+lemma include_peeled(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int) where {
+  proof_require: late_enough(keys,jobs,k),
+  proof_require: 2*k-1 <= keys[jobs[k-1]],
+  proof_ensure: late_enough(keys,jobs,k-1),
+} {}
+
+predicate shorter_prefix(keys : FixedArray[Int], jobs : FixedArray[Int], n : Int, r : Int) {
+  eligible_prefix(keys,jobs,n) && r <= n → @reservation.eligible_prefix(keys,jobs,r)
+}
+
+lemma restrict_eligibility(keys : FixedArray[Int], jobs : FixedArray[Int], n : Int, r : Int) where {
+  proof_ensure: shorter_prefix(keys,jobs,n,r),
+} {}
