@@ -76,7 +76,10 @@ lemma rebuild_multiple(q : Int, d : Int, total : Int, quotient : Int) where {
   proof_require: total == q*d,
   proof_require: quotient == q,
   proof_ensure: total == d*quotient,
-} {}
+} {
+  proof_assert q*d == d*q
+  proof_assert d*q == d*quotient
+}
 
 lemma multiple_closed(total : Int, d : Int, factor : Int) where {
   proof_require: is_multiple(total, d),
@@ -109,12 +112,17 @@ lemma common_term(ds : FixedArray[@natural.Nat], n : Int, k : Int, i : Int) wher
   proof_require: 0 <= i,
   proof_require: i < n,
   proof_ensure: is_multiple(k,@natural.value(ds[i])),
-} {}
+} {
+  proof_assert ∀ j : Int, 0 <= j && j < n → is_multiple(k,@natural.value(ds[j]))
+}
 
 lemma weight_step(ds : FixedArray[@natural.Nat], k : Int, i : Int) where {
   proof_require: 0 <= i,
   proof_ensure: weight_sum(ds, k, i + 1) == weight_sum(ds, k, i) + scaled_weight(ds, k, i),
-} {}
+} {
+  // int.Sum.sum unfolds at the last index of the half-open interval [0,i+1).
+  proof_assert sum_terms(j => scaled_weight(ds,k,j),0,i+1) == sum_terms(j => scaled_weight(ds,k,j),0,i)+scaled_weight(ds,k,i)
+}
 
 lemma exact_quotient(k : Int, d : Int, q : Int) where {
   proof_require: is_multiple(k, d),
@@ -164,19 +172,49 @@ lemma add_positive_deadline(ds : FixedArray[@natural.Nat], i : Int) where {
   proof_require: positive_prefix(ds,i),
   proof_require: 0 < @natural.value(ds[i]),
   proof_ensure: positive_prefix(ds,i+1),
-} {}
+} {
+  proof_assert ∀ j : Int, 0 <= j && j < i+1 → j < i || j == i
+}
+
+predicate prior_or_written(j : Int, hi : Int, i : Int) { j < hi || j == i }
+
+// The updated slot contains the new clipped value. Every other slot in the
+// previously clipped prefix retains the value established for that index.
+lemma clipped_after_write_at(ds : FixedArray[@natural.Nat], keys : FixedArray[Int], cap : Int, i : Int, key : Int, hi : Int, j : Int) where {
+  proof_require: clipped(ds,keys,cap,hi),
+  proof_require: key == clip_value(@natural.value(ds[i]),cap),
+  proof_require: 0 <= j,
+  proof_require: prior_or_written(j,hi,i),
+  proof_ensure: @ops.after_store(keys,i,key)[j] == clip_value(@natural.value(ds[j]),cap),
+} {
+  if j == i {
+    proof_assert @ops.after_store(keys,i,key)[i] == key
+  } else {
+    proof_assert j < hi
+    proof_assert @ops.after_store(keys,i,key)[j] == keys[j]
+    proof_assert keys[j] == clip_value(@natural.value(ds[j]),cap)
+  }
+}
 
 lemma store_preserves_clipping(ds : FixedArray[@natural.Nat], keys : FixedArray[Int], cap : Int, i : Int, key : Int, hi : Int) where {
   proof_require: clipped(ds,keys,cap,hi),
   proof_require: key == clip_value(@natural.value(ds[i]),cap),
   proof_ensure: clipped(ds,@ops.after_store(keys,i,key),cap,hi),
-} {}
+} {
+  proof_assert ∀ j : Int, 0 <= j && j < hi → prior_or_written(j,hi,i)
+  // clipped_after_write_at handles both j == i and the unchanged prefix cells.
+  proof_assert ∀ j : Int, 0 <= j && j < hi → @ops.after_store(keys,i,key)[j] == clip_value(@natural.value(ds[j]),cap)
+}
 
 lemma store_extends_clipping(ds : FixedArray[@natural.Nat], keys : FixedArray[Int], cap : Int, i : Int, key : Int) where {
   proof_require: clipped(ds,keys,cap,i),
   proof_require: key == clip_value(@natural.value(ds[i]),cap),
   proof_ensure: clipped(ds,@ops.after_store(keys,i,key),cap,i+1),
-} {}
+} {
+  store_preserves_clipping(ds,keys,cap,i,key,i)
+  proof_assert @ops.after_store(keys,i,key)[i] == key
+  proof_assert ∀ j : Int, 0 <= j && j < i+1 → j < i || j == i
+}
 
 lemma store_preserves_validation(ds : FixedArray[@natural.Nat], keys : FixedArray[Int], cap : Int, i : Int, key : Int, hi : Int) where {
   proof_require: validated_prefix(ds,keys,cap,hi),

@@ -58,11 +58,17 @@ lemma append_day(jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : Fixe
   proof_require: emitted(jobs,rows,row_jobs,sk,day),
   proof_require: sk[day] == skeleton_id(jobs,rows,row_jobs,day),
   proof_ensure: emitted(jobs,rows,row_jobs,sk,day+1),
-} {}
+} {
+  proof_assert ∀ t : Int, 0 <= t && t < day → sk[t] == skeleton_id(jobs,rows,row_jobs,t)
+  proof_assert ∀ t : Int, 0 <= t && t < day+1 → t < day || t == day
+}
 
 lemma rendered_at(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], sk : FixedArray[Int], t : Int) where {
   proof_require: layout_complete(keys,jobs,rows,row_jobs,sk),
   proof_require: 0 <= t,
   proof_require: t < sk.length(),
   proof_ensure: sk[t] == skeleton_id(jobs,rows,row_jobs,t),
-} {}
+} {
+  proof_assert emitted(jobs,rows,row_jobs,sk,sk.length())
+  proof_assert ∀ d : Int, 0 <= d && d < sk.length() → sk[d] == skeleton_id(jobs,rows,row_jobs,d)
+}

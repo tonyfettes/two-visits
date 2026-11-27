@@ -104,11 +104,6 @@ lemma reserved_limits(h : Int, m : Int, u : Int, c : Int) where {
   }
 }
 
-predicate le_chain(a : Int, b : Int, c : Int) { a <= b && b <= c → a <= c }
-lemma order_transitive(a : Int, b : Int, c : Int) where {
-  proof_ensure: le_chain(a,b,c),
-} {}
-
 lemma thin_share(h : Int, m : Int, c : Int, u : Int) where {
   proof_require: 0 < m,
   proof_require: m <= h,
@@ -125,7 +120,7 @@ lemma thin_share(h : Int, m : Int, c : Int, u : Int) where {
     proof_assert (m + c) * (h + m) <= m * (2 * (h + c))
     multiply_order(2*(h+c),u,m)
     proof_assert m*(2*(h+c)) <= m*u
-    proof_assert le_chain((m+c)*(h+m),m*(2*(h+c)),m*u)
+    proof_assert upper_bound((m+c)*(h+m),m*(2*(h+c)),m*u)
     proof_assert (m+c)*(h+m) <= m*u
     proof_assert h+m <= u
     proof_assert !(u<=h) && !(u<h+m)
@@ -191,4 +186,19 @@ lemma charge_thin_bound(h : Int, m : Int, den : Int, w : Int, u : Int, c : Int, 
   proof_assert (a+c)*(h+m) == (reserved_count(h,m,u)+c)*(h+m)
   proof_assert (a+c)*(h+m) <= m*u
   scale_share(a+c,h+m,m,den,w,u)
+}
+
+// Apply the thin-block theorem to the two counts observed by the caller.
+predicate charged_thin_rows(h : Int, m : Int, den : Int, w : Int, u : Int, c : Int, a : Int) {
+  0 < m && m <= h && 0 < den && m*den <= (h+m)*w && 0 <= u && 0 <= c &&
+  c <= reserved_count(h,m,u/2) && a == reserved_count(h,m,u) → (a+c)*den <= w*u
+}
+
+lemma apply_thin_charge(h : Int, m : Int, den : Int, w : Int, u : Int, c : Int, a : Int) where {
+  proof_ensure: charged_thin_rows(h,m,den,w,u,c,a),
+} {
+  if 0 < m && m <= h && 0 < den && m*den <= (h+m)*w && 0 <= u && 0 <= c &&
+     c <= reserved_count(h,m,u/2) && a == reserved_count(h,m,u) {
+    charge_thin_bound(h,m,den,w,u,c,a)
+  }
 }

@@ -36,7 +36,10 @@ lemma include_job(raw : FixedArray[@natural.Nat], word : FixedArray[Int], j : In
   proof_require: original_prefix(raw,word,j),
   proof_require: meets_original_deadline(raw[j],word,j),
   proof_ensure: original_prefix(raw,word,j+1),
-} {}
+} {
+  proof_assert ∀ i : Int, 0 <= i && i < j → meets_original_deadline(raw[i],word,i)
+  proof_assert ∀ i : Int, 0 <= i && i < j+1 → i < j || i == j
+}
 
 lemma restore_prefix(raw : FixedArray[@natural.Nat], ds : FixedArray[Int], word : FixedArray[Int], hi : Int) where {
   proof_decrease: hi,

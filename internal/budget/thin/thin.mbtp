@@ -11,7 +11,9 @@ lemma same_row(row_jobs : FixedArray[Int], order : FixedArray[Int], lo : Int, hi
   proof_require: lo <= j,
   proof_require: j < hi,
   proof_ensure: row_jobs[j] == order[j],
-} {}
+} {
+  proof_assert ∀ i : Int, lo <= i && i < hi → row_jobs[i] == order[i]
+}
 
 lemma same_clip(h : Int, n : Int, u : Int) where {
   proof_ensure: @demand.clipped(h,n,u) == @capacity.reserved_count(h,n,u),
@@ -49,7 +51,9 @@ predicate multiply_equal_weight(size : Int, den : Int, day : Int, w : Int, measu
 
 lemma substitute_weight(size : Int, den : Int, day : Int, w : Int, measured : Int) where {
   proof_ensure: multiply_equal_weight(size,den,day,w,measured),
-} {}
+} {
+  if w == measured { proof_assert day*w == day*measured }
+}
 
 lemma weight_floor(keys : FixedArray[Int], order : FixedArray[Int], rows : FixedArray[Int], den : Int, lo : Int, hi : Int, w : Int) where {
   proof_require: @runs.planning_input(keys,order,rows,den),
@@ -66,7 +70,11 @@ lemma combine_counts(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : 
   proof_require: a == @model.row_date_count(rows,lo,hi,u),
   proof_require: c == @model.row_due_count(keys,row_jobs,rows,lo,hi,u),
   proof_ensure: a+c == @model.prefix_demand(keys,row_jobs,rows,lo,hi,u),
-} {}
+} {
+  proof_assert a == @demand.row_date_count(rows,lo,hi,u)
+  proof_assert c == @demand.row_due_count(keys,row_jobs,rows,lo,hi,u)
+  proof_assert @demand.prefix_demand(keys,row_jobs,rows,lo,hi,u) == @demand.row_date_count(rows,lo,hi,u) + @demand.row_due_count(keys,row_jobs,rows,lo,hi,u)
+}
 
 lemma certified_charge(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int], den : Int, lo : Int, hi : Int, u : Int, w : Int, c : Int, a : Int) where {
   proof_require: @runs.planning_input(keys,order,rows,den),
@@ -125,7 +133,9 @@ lemma valid_index(keys : FixedArray[Int], order : FixedArray[Int], j : Int) wher
   proof_require: j < order.length(),
   proof_ensure: 0 <= order[j],
   proof_ensure: order[j] < keys.length(),
-} {}
+} {
+  proof_assert ∀ i : Int, 0 <= i && i < order.length() → 0 <= order[i] && order[i] < keys.length()
+}
 
 lemma indices_in_run(keys : FixedArray[Int], order : FixedArray[Int], lo : Int, hi : Int) where {
   proof_decrease: width(lo,hi),
@@ -145,7 +155,10 @@ lemma same_indices(keys : FixedArray[Int], row_jobs : FixedArray[Int], order : F
   proof_require: @demand.in_bounds(keys,order,lo,hi),
   proof_require: @model.same_on_run(row_jobs,order,lo,hi),
   proof_ensure: @demand.in_bounds(keys,row_jobs,lo,hi),
-} {}
+} {
+  proof_assert ∀ j : Int, lo <= j && j < hi → row_jobs[j] == order[j]
+  proof_assert ∀ j : Int, lo <= j && j < hi → 0 <= order[j] && order[j] < keys.length()
+}
 
 lemma core_for_weight(keys : FixedArray[Int], order : FixedArray[Int], rows : FixedArray[Int], den : Int, lo : Int, hi : Int) where {
   proof_decrease: width(lo,hi),

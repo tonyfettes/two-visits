@@ -172,6 +172,8 @@ lemma actual_placements(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.
   proof_assert @capacity.ranks_fit(a.ranks,ds.length(),a.large)
   if !@capacity.heavy_placements(last-ds.length(),ds.length(),a.large,den,@natural.value(a.weight),a.ranks,gap_function(ds,last),endpoint_function(ds,last,den,a)) {
     proof_assert @jobwitness.invalid_placements(last-ds.length(),ds.length(),a.large,den,@natural.value(a.weight),a.ranks,gap_function(ds,last),endpoint_function(ds,last,den,a))
+    proof_assert @jobwitness.detects_failure(last-ds.length(),ds.length(),a.large,den,@natural.value(a.weight),
+      a.ranks,gap_function(ds,last),endpoint_function(ds,last,den,a))
     proof_assert missing_at(ds,last,den,a,missing_job(ds,last,den,a))
     if 0 <= missing_job(ds,last,den,a) {
       reject_above(ds,last,den,a,0)
@@ -218,6 +220,15 @@ pub lemma assigned_capacity(ds : FixedArray[Int], last : Int, den : Int, a : @he
   proof_assert paid_jobs(a,den,u,last) == paid_ranks(a.ranks,ds.length(),den,(u-(last-ds.length())-ds.length())*@natural.value(a.weight))
   proof_assert ds.length()*den <= ((last-ds.length())+ds.length())*@natural.value(a.weight)
   proof_assert @capacity.raw_separation(endpoint_function(ds,last,den,a),gap_function(ds,last),block_width(a,den),a.large)
+  proof_assert @capacity.heavy_placements(last-ds.length(),ds.length(),a.large,den,@natural.value(a.weight),
+    a.ranks,gap_function(ds,last),endpoint_function(ds,last,den,a))
+  proof_assert paid_jobs(a,den,u,last) == @tally.scaled_ranks(@capacity.assigned_ranks(a.ranks),ds.length(),den,
+    (u-(last-ds.length())-ds.length())*@natural.value(a.weight))
+  // Instantiate heavy_capacity with the actual rank table, gap function and cutoff counts.
+  proof_assert @capacity.capacity_hypotheses(last-ds.length(),ds.length(),a.large,den,@natural.value(a.weight),block_width(a,den),a.ranks,
+    gap_function(ds,last), endpoint_function(ds,last,den,a),u,assigned_due(ds,last,a,u),paid_jobs(a,den,u,last))
+  proof_assert @capacity.capacity_rule(last-ds.length(),ds.length(),a.large,den,@natural.value(a.weight),block_width(a,den),a.ranks,
+    gap_function(ds,last), endpoint_function(ds,last,den,a),u,assigned_due(ds,last,a,u),paid_jobs(a,den,u,last))
   proof_assert @capacity.certified_share(last-ds.length(),ds.length(),a.large,den,@natural.value(a.weight),block_width(a,den),a.ranks,
     gap_function(ds,last), endpoint_function(ds,last,den,a),u,assigned_due(ds,last,a,u),paid_jobs(a,den,u,last))
   proof_assert (@capacity.reserved_count(last-ds.length(),ds.length(),u)+assigned_due(ds,last,a,u))*den < u*@natural.value(a.weight)+den
@@ -229,3 +240,17 @@ pub lemma assigned_capacity(ds : FixedArray[Int], last : Int, den : Int, a : @he
   pack_cutoff(ds,last,den,a,u)
 }
 
+
+// Package the concrete theorem for the public proof-callable adapter.
+predicate assignment_funds_cutoff(ds : FixedArray[Int],last : Int,den : Int,a : @heavy.Assignment,u : Int) {
+  @geometry.admissible(ds,last,den) && @heavy.assignment_valid(ds,last,den,a) &&
+  0 < ds.length() && 0 <= u → covers_cutoff(ds,last,den,a,u)
+}
+
+lemma concrete_cutoff_rule(ds : FixedArray[Int],last : Int,den : Int,a : @heavy.Assignment,u : Int) where {
+  proof_ensure: assignment_funds_cutoff(ds,last,den,a,u),
+} {
+  if @geometry.admissible(ds,last,den) && @heavy.assignment_valid(ds,last,den,a) && 0 < ds.length() && 0 <= u {
+    assigned_capacity(ds,last,den,a,u)
+  }
+}

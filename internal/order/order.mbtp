@@ -23,12 +23,28 @@ fn below_indicator(a : Int, b : Int) -> Int { if a < b { 1 } else { 0 } }
 lemma occurrence_step(keys : FixedArray[Int], k : Int, i : Int) where {
   proof_require: 0 <= i,
   proof_ensure: count_equal(keys, k, i + 1) == count_equal(keys, k, i) + indicator(keys[i], k),
-} {}
+} {
+  if keys[i] == k {
+    proof_assert indicator(keys[i],k) == 1
+    proof_assert count_equal(keys,k,i+1) == 1+count_equal(keys,k,i)
+  } else {
+    proof_assert indicator(keys[i],k) == 0
+    proof_assert count_equal(keys,k,i+1) == count_equal(keys,k,i)
+  }
+}
 
 lemma below_step(keys : FixedArray[Int], k : Int, i : Int) where {
   proof_require: 0 <= i,
   proof_ensure: count_below(keys, k, i + 1) == count_below(keys, k, i) + below_indicator(keys[i], k),
-} {}
+} {
+  if keys[i] < k {
+    proof_assert below_indicator(keys[i],k) == 1
+    proof_assert count_below(keys,k,i+1) == 1+count_below(keys,k,i)
+  } else {
+    proof_assert below_indicator(keys[i],k) == 0
+    proof_assert count_below(keys,k,i+1) == count_below(keys,k,i)
+  }
+}
 
 lemma split_bucket(keys : FixedArray[Int], k : Int, hi : Int) where {
   proof_decrease: hi,
@@ -73,12 +89,37 @@ pub fn rank(keys : FixedArray[Int], i : Int) -> Int {
 lemma bucket_bounds(keys : FixedArray[Int], k : Int) where {
   proof_ensure: 0 <= bucket_start(keys, k),
   proof_ensure: bucket_start(keys, k) <= keys.length(),
-} {}
+} {
+  // The counted interval contains exactly keys.length() indices.
+  proof_assert 0 <= count_if(i => keys[i] < k,0,keys.length())
+  proof_assert count_if(i => keys[i] < k,0,keys.length()) <= keys.length()
+  proof_assert bucket_start(keys,k) == count_below(keys,k,keys.length())
+}
+
+// Each entry counted below a is also counted below b.
+lemma below_subset(keys : FixedArray[Int], a : Int, b : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: a <= b,
+  proof_require: 0 <= n,
+  proof_ensure: count_below(keys,a,n) <= count_below(keys,b,n),
+} {
+  if n > 0 {
+    below_subset(keys,a,b,n-1)
+    below_step(keys,a,n-1)
+    below_step(keys,b,n-1)
+    if keys[n-1] < a { proof_assert keys[n-1] < b }
+    proof_assert below_indicator(keys[n-1],a) <= below_indicator(keys[n-1],b)
+  } else {
+    proof_assert count_below(keys,a,0) == 0 && count_below(keys,b,0) == 0
+  }
+}
 
 lemma bucket_monotone(keys : FixedArray[Int], a : Int, b : Int) where {
   proof_require: a <= b,
   proof_ensure: bucket_start(keys, a) <= bucket_start(keys, b),
-} {}
+} {
+  below_subset(keys,a,b,keys.length())
+}
 
 lemma rank_in_bucket(keys : FixedArray[Int], i : Int) where {
   proof_require: 0 <= i,
@@ -207,7 +248,11 @@ lemma ranked_next(keys : FixedArray[Int], order : FixedArray[Int], i : Int) wher
   proof_require: ranked_order(keys, order, i),
   proof_require: order[rank(keys, i)] == i,
   proof_ensure: ranked_order(keys, order, i + 1),
-} {}
+} {
+  proof_assert order.length() == keys.length()
+  proof_assert ∀ j : Int, 0 <= j && j < i → order[rank(keys,j)] == j
+  proof_assert ∀ j : Int, 0 <= j && j < i+1 → j < i || j == i
+}
 
 predicate all_other_offsets(keys : FixedArray[Int], offsets : FixedArray[Int], i : Int) {
   ∀ k : Int, 0 <= k && k < offsets.length() && k != keys[i] →
@@ -220,7 +265,15 @@ lemma advanced_offsets(keys : FixedArray[Int], offsets : FixedArray[Int], i : In
   proof_require: all_other_offsets(keys, offsets, i),
   proof_require: offsets[keys[i]] == rank(keys, i) + 1,
   proof_ensure: next_offsets(keys, offsets, i + 1),
-} {}
+} {
+  occurrence_step(keys,keys[i],i)
+  proof_assert count_equal(keys,keys[i],i+1) == count_equal(keys,keys[i],i)+1
+  proof_assert offsets[keys[i]] == bucket_start(keys,keys[i])+count_equal(keys,keys[i],i+1)
+  proof_assert ∀ k : Int, 0 <= k && k < offsets.length() && k != keys[i] →
+    count_equal(keys,k,i+1) == count_equal(keys,k,i)
+  proof_assert ∀ k : Int, 0 <= k && k < offsets.length() && k != keys[i] →
+    offsets[k] == bucket_start(keys,k)+count_equal(keys,k,i+1)
+}
 
 pub predicate positions(keys : FixedArray[Int], jobs : FixedArray[Int]) {
   jobs.length() == keys.length() &&
@@ -261,7 +314,10 @@ lemma ranks_onto(keys : FixedArray[Int]) where {
 } {
   proof_assert @finite.in_range(rank_function(keys), keys.length())
   proof_assert ∀ i : Int, ∀ j : Int, 0 <= i && i < keys.length() && 0 <= j && j < keys.length() && i != j → rank(keys, i) != rank(keys, j)
+  proof_assert ∀ i : Int, rank_function(keys)(i) == rank(keys, i)
+  proof_assert ∀ i : Int, ∀ j : Int, 0 <= i && i < keys.length() → 0 <= j && j < keys.length() → i != j → rank_function(keys)(i) != rank_function(keys)(j)
   proof_assert @finite.injective(rank_function(keys), keys.length())
+  proof_assert @finite.onto(rank_function(keys), keys.length())
 }
 
 // Shrink the search interval until its final index is a preimage of j.

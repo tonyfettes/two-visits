@@ -60,4 +60,7 @@ lemma outside_original(row_jobs : FixedArray[Int], jobs : FixedArray[Int], n : I
   proof_require: identity_slice(row_jobs,jobs,n),
   proof_require: row_jobs.length() == n,
   proof_ensure: same_outside(row_jobs,jobs,lo,hi),
-} {}
+} {
+  proof_assert ∀ d : Int, 0 <= d && d < n → row_jobs[d] == jobs[d]
+  proof_assert ∀ d : Int, 0 <= d && d < row_jobs.length() && outside_span(lo,hi,d) → d < n
+}

@@ -12,16 +12,49 @@ predicate free_index(skeleton : FixedArray[Int], slot : Int, i : Int) {
 lemma next_free(skeleton : FixedArray[Int], hi : Int) where {
   proof_require: 0 <= hi,
   proof_ensure: free_before(skeleton, hi + 1) == free_before(skeleton, hi) + free_increment(skeleton, hi),
-} {}
+} {
+  if skeleton[hi] < 0 {
+    proof_assert free_increment(skeleton,hi) == 1
+    proof_assert free_before(skeleton,hi+1) == 1+free_before(skeleton,hi)
+  } else {
+    proof_assert free_increment(skeleton,hi) == 0
+    proof_assert free_before(skeleton,hi+1) == free_before(skeleton,hi)
+  }
+}
 fn free_increment(skeleton : FixedArray[Int], hi : Int) -> Int { if skeleton[hi] < 0 { 1 } else { 0 } }
+
+// Enlarging a prefix by one day either preserves its free count or adds one.
+lemma free_prefix_order(skeleton : FixedArray[Int], lo : Int, hi : Int) where {
+  proof_decrease: hi,
+  proof_require: 0 <= lo,
+  proof_require: lo <= hi,
+  proof_ensure: free_before(skeleton,lo) <= free_before(skeleton,hi),
+} {
+  if lo < hi {
+    free_prefix_order(skeleton,lo,hi-1)
+    next_free(skeleton,hi-1)
+    proof_assert 0 <= free_increment(skeleton,hi-1)
+    proof_assert free_before(skeleton,hi-1) <= free_before(skeleton,hi)
+  } else { proof_assert lo == hi }
+}
 
 lemma slot_unique(skeleton : FixedArray[Int], slot : Int, i : Int, j : Int) where {
   proof_require: free_index(skeleton, slot, i),
   proof_require: free_index(skeleton, slot, j),
   proof_ensure: i == j,
 } {
-  if i < j { proof_assert free_before(skeleton, i) < free_before(skeleton, j) }
-  if j < i { proof_assert free_before(skeleton, j) < free_before(skeleton, i) }
+  if i < j {
+    next_free(skeleton,i)
+    proof_assert free_before(skeleton,i+1) == slot+1
+    free_prefix_order(skeleton,i+1,j)
+    proof_assert slot+1 <= free_before(skeleton,j) && free_before(skeleton,j) == slot
+  }
+  if j < i {
+    next_free(skeleton,j)
+    proof_assert free_before(skeleton,j+1) == slot+1
+    free_prefix_order(skeleton,j+1,i)
+    proof_assert slot+1 <= free_before(skeleton,i) && free_before(skeleton,i) == slot
+  }
 }
 
 pub fn cutoff(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], i : Int) -> Int {
@@ -99,7 +132,14 @@ lemma in_slots(skeleton : FixedArray[Int], t : Int) where {
   proof_require: skeleton[t] < 0,
   proof_ensure: 0 <= free_before(skeleton,t),
   proof_ensure: free_before(skeleton,t) < free_before(skeleton,skeleton.length()),
-} {}
+} {
+  next_free(skeleton,t)
+  proof_assert free_increment(skeleton,t) == 1
+  proof_assert free_before(skeleton,t+1) == free_before(skeleton,t)+1
+  proof_assert t+1 <= skeleton.length()
+  free_prefix_order(skeleton,t+1,skeleton.length())
+  proof_assert free_before(skeleton,t+1) <= free_before(skeleton,skeleton.length())
+}
 
 // Make the bounds for one row available without unfolding all prepared jobs.
 lemma row_bounds(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], i : Int) where {
@@ -111,7 +151,12 @@ lemma row_bounds(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedA
   proof_ensure: 0 <= skeleton[rows[i]-1],
   proof_ensure: skeleton[rows[i]-1] < ds.length(),
   proof_ensure: rows[i] <= ds[skeleton[rows[i]-1]],
-} {}
+} {
+  // Instantiate valid_rows at i before projecting the individual bounds.
+  proof_assert 1 <= rows[i] && rows[i] <= 2*rows.length() &&
+    0 <= skeleton[rows[i]-1] && skeleton[rows[i]-1] < ds.length() &&
+    rows[i] <= ds[skeleton[rows[i]-1]]
+}
 
 lemma timeliness(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], i : Int, t : Int) where {
   proof_require: prepared(ds, skeleton, rows),
@@ -133,7 +178,11 @@ lemma timeliness(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedA
   proof_assert @order.count_below(cuts,cuts[i]+1,cuts.length()) == capped_due(ds,skeleton,rows,cuts[i],rows.length())
   proof_assert capped_due(ds,skeleton,rows,cuts[i],rows.length()) <= free_before(skeleton,cuts[i])
   proof_assert @order.rank(cuts,i) < free_before(skeleton,cuts[i])
-  if cuts[i] <= t { proof_assert free_before(skeleton,cuts[i]) <= free_before(skeleton,t) }
+  if cuts[i] <= t {
+    free_prefix_order(skeleton,cuts[i],t)
+    proof_assert free_before(skeleton,t) == @order.rank(cuts,i)
+    proof_assert free_before(skeleton,t) < free_before(skeleton,cuts[i])
+  }
 }
 
 lemma placed_word(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], due : FixedArray[Int], word : FixedArray[Int], t : Int) where {
@@ -183,7 +232,15 @@ lemma pair_at_days(ds : FixedArray[Int], word : FixedArray[Int], job : Int, a : 
   proof_require: word[b-1] == job,
   proof_require: only_visits(word,job,a,b),
   proof_ensure: has_pair(ds,word,job,a,b),
-} {}
+  proof_ensure: job_has_pair(ds,word,job),
+} {
+  proof_assert ∀ t : Int, 0 <= t && t < word.length() && word[t] == job → is_visit(t,a,b)
+  proof_assert visits_meet_deadline(ds[job],word,job,a,b)
+  proof_assert has_pair(ds,word,job,a,b)
+  // Use b for the second day, then a for the first day.
+  proof_assert ∃ second : Int, has_pair(ds,word,job,a,second)
+  proof_assert ∃ first : Int, ∃ second : Int, has_pair(ds,word,job,first,second)
+}
 
 lemma matched_pair(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], due : FixedArray[Int], word : FixedArray[Int], i : Int, job : Int, t : Int) where {
   proof_require: matching(ds,skeleton,rows,cuts,due,word),
@@ -337,7 +394,10 @@ lemma append_output(skeleton : FixedArray[Int], rows : FixedArray[Int], due : Fi
   proof_require: output_prefix(skeleton,rows,due,word,day),
   proof_require: word[day] == job_on_day(skeleton,rows,due,day),
   proof_ensure: output_prefix(skeleton,rows,due,word,day+1),
-} {}
+} {
+  proof_assert ∀ t : Int, 0 <= t && t < day → word[t] == job_on_day(skeleton,rows,due,t)
+  proof_assert ∀ t : Int, 0 <= t && t < day+1 → t < day || t == day
+}
 
 lemma bounded_cut_at(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], i : Int) where {
   proof_require: valid_rows(ds,skeleton,rows),

@@ -18,4 +18,8 @@ lemma unique_heavy(den : Int, first : Int, second : Int) where {
   proof_require: first + second <= den,
   proof_require: den < 2 * first,
   proof_ensure: 2 * second < den,
-} {}
+} {
+  proof_assert 2*first+2*second <= 2*den
+  proof_assert 2*second <= 2*den-2*first
+  proof_assert 2*den-2*first < den
+}

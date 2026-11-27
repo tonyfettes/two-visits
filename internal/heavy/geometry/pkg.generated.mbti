@@ -26,6 +26,8 @@ pub fn distinct(FixedArray[Int32], Int32) -> Bool
 
 pub fn endpoint(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Int32
 
+pub fn establish_empty_gap(FixedArray[Int32], Int32) -> Unit
+
 pub fn establish_nonnegative_gap(FixedArray[Int32], Int32, Int32, Int32) -> Unit
 
 pub fn establish_rank_choice(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Unit
@@ -33,6 +35,8 @@ pub fn establish_rank_choice(FixedArray[Int32], Int32, Int32, Int32, Int32) -> U
 pub fn exact_weight(Int32, Int32, Int32) -> Unit
 
 pub fn extend_placed(FixedArray[Int32], Int32, Int32, Int32, Int32, FixedArray[Int32], Int32) -> Unit
+
+pub fn extended_sums(FixedArray[Int32], Int32, Int32, Int32) -> Bool
 
 pub fn fit_next_rank(FixedArray[Int32], Int32, FixedArray[Int32], Int32, Int32) -> Unit
 
@@ -47,6 +51,8 @@ pub fn gap_sum(FixedArray[Int32], Int32, Int32) -> Int32
 pub fn increasing(FixedArray[Int32], Int32) -> Bool
 
 pub fn large_at(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Bool
+
+pub fn large_gap_bound(FixedArray[Int32], Int32, Int32, Int32, Int32, Int32) -> Bool
 
 pub fn large_positions(FixedArray[Int32], Int32, FixedArray[Int32], Int32, Int32, Int32, Int32) -> Bool
 

@@ -5,10 +5,44 @@ predicate boundary(rows : FixedArray[Int], t : Int, r : Int) {
   (∀ j : Int, r <= j && j < rows.length() → t < rows[j])
 }
 
+// Count the two sides of the insertion point separately. Advancing left
+// of r adds one reserved day; advancing right of r adds none.
+lemma count_boundary_left(rows : FixedArray[Int], t : Int, r : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: boundary(rows,t,r),
+  proof_require: 0 <= n,
+  proof_require: n <= r,
+  proof_ensure: @demand.row_date_count(rows,0,n,t) == n,
+} {
+  if n > 0 {
+    count_boundary_left(rows,t,r,n-1)
+    proof_assert 0 <= n-1 && n-1 < r
+    proof_assert rows[n-1] <= t
+    proof_assert @demand.row_date_count(rows,0,n,t) == @demand.row_date_count(rows,0,n-1,t)+1
+  } else { proof_assert @demand.row_date_count(rows,0,0,t) == 0 }
+}
+
+lemma count_boundary_right(rows : FixedArray[Int], t : Int, r : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: boundary(rows,t,r),
+  proof_require: r <= n,
+  proof_require: n <= rows.length(),
+  proof_ensure: @demand.row_date_count(rows,r,n,t) == 0,
+} {
+  if r < n {
+    count_boundary_right(rows,t,r,n-1)
+    proof_assert r <= n-1 && n-1 < rows.length()
+    proof_assert t < rows[n-1]
+    proof_assert @demand.row_date_count(rows,r,n,t) == @demand.row_date_count(rows,r,n-1,t)
+  } else { proof_assert n == r && @demand.row_date_count(rows,r,r,t) == 0 }
+}
+
 lemma boundary_count(rows : FixedArray[Int], t : Int, r : Int) where {
   proof_require: boundary(rows,t,r),
   proof_ensure: reserved_before(rows,t) == r,
 } {
+  count_boundary_left(rows,t,r,r)
+  count_boundary_right(rows,t,r,rows.length())
   @demand.split_dates(rows,0,r,rows.length(),t)
   proof_assert @demand.row_date_count(rows,0,r,t) == r
   proof_assert @demand.row_date_count(rows,r,rows.length(),t) == 0

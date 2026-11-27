@@ -25,10 +25,14 @@ lemma active_budget(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assi
 #proof_import("int.Int")
 predicate exact(x : Int,y : Int) = "(=)"
 
+// MoonBit integer equality and Why3 equality coincide on the integer model.
 lemma exact_value(x : Int,y : Int) where {
   proof_require: x == y,
   proof_ensure: exact(x,y),
-} {}
+} {
+  // Antisymmetry identifies the two values in the mathematical integer model.
+  proof_assert x <= y && y <= x
+}
 
 lemma measurement(ds : FixedArray[Int],last : Int,den : Int,a : @heavy.Assignment) where {
   proof_require: @heavy.assignment_valid(ds,last,den,a),
@@ -100,11 +104,15 @@ lemma prefix_pays(n : Int, den : Int, b : Int, w : Int, s : Int, e : Int) where 
 
 predicate agrees(x : Int,y : Int) { exact(x,y) }
 
+// Transitivity of strict and non-strict integer order.
 lemma positive_lower(x : Int,y : Int) where {
   proof_require: 0 < x,
   proof_require: x <= y,
   proof_ensure: 0 < y,
-} {}
+} {
+  proof_assert 1 <= x
+  proof_assert 1 <= y
+}
 
 predicate positive_above(x : Int,y : Int) { 0 < x && x <= y → 0 < y }
 

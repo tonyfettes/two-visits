@@ -2,11 +2,25 @@ predicate split(p : (Int) -> Bool, lo : Int, hi : Int) {
   @model.count_in_block(p,0,hi) == @model.count_in_block(p,0,lo)+@model.count_in_block(p,lo,hi)
 }
 
+fn segment_length(lo : Int, hi : Int) -> Int { hi-lo }
+
 lemma split_count(p : (Int) -> Bool, lo : Int, hi : Int) where {
   proof_require: 0 <= lo,
   proof_require: lo <= hi,
+  proof_decrease: segment_length(lo,hi),
   proof_ensure: split(p,lo,hi),
-} {}
+} {
+  if lo < hi {
+    split_count(p,lo,hi-1)
+    if p(hi-1) {
+      proof_assert @model.count_in_block(p,0,hi) == @model.count_in_block(p,0,hi-1)+1
+      proof_assert @model.count_in_block(p,lo,hi) == @model.count_in_block(p,lo,hi-1)+1
+    } else {
+      proof_assert @model.count_in_block(p,0,hi) == @model.count_in_block(p,0,hi-1)
+      proof_assert @model.count_in_block(p,lo,hi) == @model.count_in_block(p,lo,hi-1)
+    }
+  } else { proof_assert @model.count_in_block(p,lo,hi) == 0 }
+}
 
 // A paid interval adds its weight and its single rounding allowance to
 // the previous prefix. Include the new total as an explicit parameter so
@@ -55,7 +69,10 @@ lemma multiply_bounds(a : Int, b : Int, k : Int) where {
   proof_require: a <= b,
   proof_require: 0 <= k,
   proof_ensure: a*k <= b*k,
-} {}
+} {
+  proof_assert 0 <= (b-a)*k
+  proof_assert b*k-a*k == (b-a)*k
+}
 
 lemma final_charge(due : Int, w : Int, slack : Int, den : Int, u : Int) where {
   proof_require: 0 < den,
@@ -161,6 +178,30 @@ lemma capacity_at(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : Fix
     @eligibility.prefix_weight(keys,order,den,rows.length()),@model.slack_at(start,stop,rows.length(),den),den,u)
 }
 
+predicate capacity_before(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], limit : Int) {
+  ∀ u : Int, 0 <= u && u < limit → @model.prefix_demand(keys,row_jobs,rows,0,rows.length(),u) <= u
+}
+
+// The induction adds one cutoff to the range certified for EDF. At each new
+// cutoff, capacity_at telescopes all the maximal runs for that specific day.
+lemma cover_cutoffs(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
+                       den : Int, start : Int, stop : Int, limit : Int) where {
+  proof_decrease: limit,
+  proof_require: 0 <= limit,
+  proof_require: limit <= 2*rows.length(),
+  proof_require: 0 < den,
+  proof_require: 0 <= start,
+  proof_require: start <= stop,
+  proof_require: @eligibility.prefix_weight(keys,order,den,rows.length()) <= den,
+  proof_require: @model.run_capacity(rows,keys,row_jobs,order,den,start,stop),
+  proof_ensure: capacity_before(keys,row_jobs,rows,limit),
+} {
+  if limit > 0 {
+    cover_cutoffs(keys,row_jobs,rows,order,den,start,stop,limit-1)
+    capacity_at(keys,row_jobs,rows,order,den,start,stop,limit-1)
+  }
+}
+
 pub lemma capacity_for_edf(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
                        den : Int, start : Int, stop : Int) where {
   proof_require: 0 < den,
@@ -169,7 +210,9 @@ pub lemma capacity_for_edf(keys : FixedArray[Int], row_jobs : FixedArray[Int], r
   proof_require: @eligibility.prefix_weight(keys,order,den,rows.length()) <= den,
   proof_require: @model.run_capacity(rows,keys,row_jobs,order,den,start,stop),
   proof_ensure: @model.enough_capacity(keys,row_jobs,rows),
-} {}
+} {
+  cover_cutoffs(keys,row_jobs,rows,order,den,start,stop,2*rows.length())
+}
 
 
 pub predicate enough_capacity(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int]) { @model.enough_capacity(keys,row_jobs,rows) }

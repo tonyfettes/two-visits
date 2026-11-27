@@ -22,7 +22,11 @@ lemma include_peeled(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int) wh
   proof_require: late_enough(keys,jobs,k),
   proof_require: 2*k-1 <= keys[jobs[k-1]],
   proof_ensure: late_enough(keys,jobs,k-1),
-} {}
+} {
+  proof_assert 2*(k-1)+1 == 2*k-1
+  proof_assert ∀ i : Int, k <= i && i < jobs.length() → 2*i+1 <= keys[jobs[i]]
+  proof_assert ∀ i : Int, k-1 <= i → i == k-1 || k <= i
+}
 
 predicate shorter_prefix(keys : FixedArray[Int], jobs : FixedArray[Int], n : Int, r : Int) {
   eligible_prefix(keys,jobs,n) && r <= n → @reservation.eligible_prefix(keys,jobs,r)
@@ -30,4 +34,10 @@ predicate shorter_prefix(keys : FixedArray[Int], jobs : FixedArray[Int], n : Int
 
 lemma restrict_eligibility(keys : FixedArray[Int], jobs : FixedArray[Int], n : Int, r : Int) where {
   proof_ensure: shorter_prefix(keys,jobs,n,r),
-} {}
+} {
+  if eligible_prefix(keys,jobs,n) && r <= n {
+    proof_assert @reservation.eligible_prefix(keys,jobs,n)
+    proof_assert ∀ i : Int, 0 <= i && i < r → i < n
+    proof_assert ∀ i : Int, 0 <= i && i < r → @reservation.eligible_at(keys,jobs,i)
+  }
+}

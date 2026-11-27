@@ -14,7 +14,10 @@ pub predicate eligible_prefixes(ds : FixedArray[Int], jobs : FixedArray[Int]) {
 lemma assemble_prefixes(ds : FixedArray[Int], jobs : FixedArray[Int]) where {
   proof_require: all_eligible(ds,jobs),
   proof_ensure: eligible_prefixes(ds,jobs),
-} {}
+} {
+  proof_assert ∀ m : Int, ∀ i : Int, m <= ds.length() && 0 <= i && i < m → i < ds.length()
+  proof_assert ∀ m : Int, ∀ i : Int, m <= ds.length() && 0 <= i && i < m → eligible_at(ds,jobs,i)
+}
 
 pub predicate all_eligible(ds : FixedArray[Int], jobs : FixedArray[Int]) {
   ∀ i : Int, 0 <= i && i < ds.length() → eligible_at(ds,jobs,i)
@@ -72,4 +75,8 @@ lemma ordered_rows(ds : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArr
 
 lemma canonical_rows_ordered(ds : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], i : Int, j : Int) where {
   proof_ensure: ordered_pair(ds,jobs,rows,i,j),
-} {}
+} {
+  if canonical_suffix(ds,jobs,rows,0) && 0 <= i && i < j && j < rows.length() {
+    ordered_rows(ds,jobs,rows,i,j)
+  }
+}

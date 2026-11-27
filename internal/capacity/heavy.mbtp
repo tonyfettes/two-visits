@@ -228,17 +228,6 @@ fn raw_prefix(ep : (Int) -> Int, gap : (Int) -> Int, large : Int, v : Int, n : I
 
 // Every cutoff before day u is covered by a paid rank or by a raw gap.
 // Apply the finite union bound to these three predicates on the same jobs.
-predicate counted_cover(p : (Int) -> Bool, a : (Int) -> Bool, b : (Int) -> Bool, n : Int) {
-  0 <= n && @tally.covered(p,a,b,n) →
-    count_if(p,0,n) <= count_if(a,0,n)+count_if(b,0,n)
-}
-
-lemma cover_bound(p : (Int) -> Bool, a : (Int) -> Bool, b : (Int) -> Bool, n : Int) where {
-  proof_ensure: counted_cover(p,a,b,n),
-} {
-  proof_assert 0 <= n && @tally.covered(p,a,b,n) → @tally.count_if(p,0,n) <= @tally.count_if(a,0,n)+@tally.count_if(b,0,n)
-}
-
 lemma count_classified(h : Int, m : Int, large : Int, den : Int, w : Int, v : Int,
                        rank : FixedArray[Int], gap : (Int) -> Int, ep : (Int) -> Int, n : Int) where {
   proof_require: 0 <= n,
@@ -255,7 +244,7 @@ lemma count_classified(h : Int, m : Int, large : Int, den : Int, w : Int, v : In
   proof_assert ∀ i : Int, 0 <= i && i < n → due_charged(h,m,rank,gap,ep,large,den,w,i,v)
   proof_assert ∀ i : Int, 0 <= i && i < n && heavy_indicators(h,m,rank,gap,h+m+v)(i) → @tally.scaled_filter(assigned_ranks(rank),den,v*w)(i) || raw_indicators(ep,gap,large,v)(i)
   proof_assert @tally.covered(heavy_indicators(h,m,rank,gap,h+m+v),@tally.scaled_filter(assigned_ranks(rank),den,v*w),raw_indicators(ep,gap,large,v),n)
-  proof_assert counted_cover(heavy_indicators(h,m,rank,gap,h+m+v),@tally.scaled_filter(assigned_ranks(rank),den,v*w),raw_indicators(ep,gap,large,v),n)
+  proof_assert @tally.union_bound(heavy_indicators(h,m,rank,gap,h+m+v),@tally.scaled_filter(assigned_ranks(rank),den,v*w),raw_indicators(ep,gap,large,v),n)
   proof_assert count_if(heavy_indicators(h,m,rank,gap,h+m+v),0,n) <= count_if(@tally.scaled_filter(assigned_ranks(rank),den,v*w),0,n)+count_if(raw_indicators(ep,gap,large,v),0,n)
   proof_assert paid_prefix(rank,den,v*w,n) == count_if(@tally.scaled_filter(assigned_ranks(rank),den,v*w),0,n)
   proof_assert raw_prefix(ep,gap,large,v,n) == count_if(raw_indicators(ep,gap,large,v),0,n)
@@ -422,6 +411,7 @@ pub lemma heavy_capacity(h : Int, m : Int, large : Int, den : Int, w : Int, k : 
       proof_assert ranks_fit(rank,m,large)
       proof_assert @tally.row_ranks(assigned_ranks(rank),m)
       proof_assert charged_count == @tally.scaled_ranks(assigned_ranks(rank),m,den,(u-h-m)*w)
+      proof_assert @tally.scaled_rank_bound(assigned_ranks(rank),m,den,(u-h-m)*w,charged_count)
       proof_assert charged_count * den <= (u-h-m)*w
       late_capacity(m,h+m,den,w,k,u-h-m,c,charged_count)
       proof_assert (m+c)*den < u*w+den
@@ -431,4 +421,32 @@ pub lemma heavy_capacity(h : Int, m : Int, large : Int, den : Int, w : Int, k : 
     }
   }
   proof_assert (reserved_count(h,m,u)+c)*den < u*w+den
+}
+
+// All inputs to the heavy-block capacity theorem at a fixed cutoff u.
+pub predicate capacity_hypotheses(h : Int, m : Int, large : Int, den : Int, w : Int, k : Int,
+                                  rank : FixedArray[Int], gap : (Int) -> Int, ep : (Int) -> Int,
+                                  u : Int, c : Int, charged_count : Int) {
+  0 <= h && 0 < m && 0 < den && 0 < w && w <= den && m*den <= (h+m)*w &&
+  0 <= k && overlap_width(large,k) && k*den < (h+m)*w-m*den+den &&
+  heavy_placements(h,m,large,den,w,rank,gap,ep) && raw_separation(ep,gap,k,large) &&
+  0 <= u && c == heavy_cutoff_count(h,m,rank,gap,u) &&
+  charged_count == @tally.scaled_ranks(assigned_ranks(rank),m,den,(u-h-m)*w)
+}
+
+pub predicate capacity_rule(h : Int, m : Int, large : Int, den : Int, w : Int, k : Int,
+                            rank : FixedArray[Int], gap : (Int) -> Int, ep : (Int) -> Int,
+                            u : Int, c : Int, charged_count : Int) {
+  capacity_hypotheses(h,m,large,den,w,k,rank,gap,ep,u,c,charged_count) →
+  certified_share(h,m,large,den,w,k,rank,gap,ep,u,c,charged_count)
+}
+
+lemma apply_heavy_capacity(h : Int, m : Int, large : Int, den : Int, w : Int, k : Int,
+                           rank : FixedArray[Int], gap : (Int) -> Int, ep : (Int) -> Int,
+                           u : Int, c : Int, charged_count : Int) where {
+  proof_ensure: capacity_rule(h,m,large,den,w,k,rank,gap,ep,u,c,charged_count),
+} {
+  if capacity_hypotheses(h,m,large,den,w,k,rank,gap,ep,u,c,charged_count) {
+    heavy_capacity(h,m,large,den,w,k,rank,gap,ep,u,c,charged_count)
+  }
 }

@@ -1,7 +1,27 @@
-pub predicate counts_included(p : (Int) -> Bool, q : (Int) -> Bool, n : Int) {
-  (∀ i : Int, 0 <= i && i < n && p(i) → q(i)) → count_if(p,0,n) <= count_if(q,0,n)
+predicate included_prefix(p : (Int) -> Bool, q : (Int) -> Bool, n : Int) {
+  ∀ i : Int, 0 <= i && i < n && p(i) → q(i)
 }
 
+pub predicate counts_included(p : (Int) -> Bool, q : (Int) -> Bool, n : Int) {
+  included_prefix(p,q,n) → count_if(p,0,n) <= count_if(q,0,n)
+}
+
+// Looking at index n-1, every increment on the left is also an increment
+// on the right. If only q holds, the inequality gains one unit of slack.
 lemma count_included(p : (Int) -> Bool, q : (Int) -> Bool, n : Int) where {
+  proof_decrease: n,
   proof_ensure: counts_included(p,q,n),
-} {}
+} {
+  if n > 0 && included_prefix(p,q,n) {
+    proof_assert included_prefix(p,q,n-1)
+    count_included(p,q,n-1)
+    if p(n-1) {
+      proof_assert q(n-1)
+      proof_assert count_if(p,0,n) == count_if(p,0,n-1)+1
+      proof_assert count_if(q,0,n) == count_if(q,0,n-1)+1
+    } else {
+      proof_assert count_if(p,0,n) == count_if(p,0,n-1)
+      proof_assert count_if(q,0,n-1) <= count_if(q,0,n)
+    }
+  }
+}

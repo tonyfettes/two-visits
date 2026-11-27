@@ -38,6 +38,29 @@ lemma count_level(f : (Int) -> Int, n : Int, q : Int) where {
   }
 }
 
+// Removing the last source index leaves an injection. If that index maps to
+// q, injectivity rules out q at every earlier index.
+lemma at_most_one_occurrence(f : (Int) -> Int, n : Int, q : Int) where {
+  proof_decrease: n,
+  proof_require: 0 <= n,
+  proof_require: injective(f,n),
+  proof_ensure: occurrences(q,f,0,n) <= 1,
+} {
+  if n > 0 {
+    if f(n-1) == q {
+      proof_assert ∀ i : Int, 0 <= i && i < n-1 → f(i) != f(n-1)
+      proof_assert occurrences(q,f,0,n-1) == 0
+      proof_assert occurrences(q,f,0,n) == 1+occurrences(q,f,0,n-1)
+    } else {
+      proof_assert injective(f,n-1)
+      at_most_one_occurrence(f,n-1,q)
+      proof_assert occurrences(q,f,0,n) == occurrences(q,f,0,n-1)
+    }
+  } else {
+    proof_assert occurrences(q,f,0,n) == 0
+  }
+}
+
 // An injection with target j missing can use at most q-1 places below q
 // whenever j is among those q places.
 predicate strict_after(count : Int, j : Int, q : Int) { j < q → count < q }
@@ -56,7 +79,7 @@ lemma missing_bound(f : (Int) -> Int, n : Int, q : Int, j : Int) where {
   if q > 0 {
     missing_bound(f,n,q-1,j)
     count_level(f,n,q-1)
-    proof_assert occurrences(q-1,f,0,n) <= 1
+    at_most_one_occurrence(f,n,q-1)
     if j == q-1 { proof_assert occurrences(q-1,f,0,n) == 0 }
   } else {
     proof_assert ∀ i : Int, 0 <= i && i < n → 0 <= f(i)
@@ -79,8 +102,28 @@ lemma no_missing_index(f : (Int) -> Int, n : Int, j : Int) where {
   proof_assert below(f,n,n) == n
 }
 
+predicate hits_below(f : (Int) -> Int, n : Int, limit : Int) {
+  ∀ j : Int, 0 <= j && j < limit → hits(f,n,j)
+}
+
+lemma cover_targets(f : (Int) -> Int, n : Int, limit : Int) where {
+  proof_decrease: limit,
+  proof_require: injective(f,n),
+  proof_require: in_range(f,n),
+  proof_require: 0 <= limit,
+  proof_require: limit <= n,
+  proof_ensure: hits_below(f,n,limit),
+} {
+  if limit > 0 {
+    cover_targets(f,n,limit-1)
+    if !hits(f,n,limit-1) { no_missing_index(f,n,limit-1) }
+  }
+}
+
 lemma permutation_onto(f : (Int) -> Int, n : Int) where {
   proof_require: injective(f,n),
   proof_require: in_range(f,n),
   proof_ensure: onto(f,n),
-} {}
+} {
+  if n > 0 { cover_targets(f,n,n) }
+}

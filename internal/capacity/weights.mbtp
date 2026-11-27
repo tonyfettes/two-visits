@@ -1,8 +1,16 @@
 lemma product_nonnegative(x : Int, y : Int) where {
+  proof_decrease: x,
   proof_require: 0 <= x,
   proof_require: 0 <= y,
   proof_ensure: 0 <= x*y,
-} {}
+} {
+  if 0 < x {
+    product_nonnegative(x-1,y)
+    proof_assert x*y == (x-1)*y+y
+  } else {
+    proof_assert x == 0 && x*y == 0
+  }
+}
 
 predicate scaled_order(a : Int, b : Int, w : Int) {
   a <= b && 0 <= w → a*w <= b*w
@@ -27,9 +35,31 @@ predicate additive_count(p : (Int) -> Bool, lo : Int, mid : Int, hi : Int) {
   lo <= mid && mid <= hi → count_if(p,lo,hi) == count_if(p,lo,mid)+count_if(p,mid,hi)
 }
 
+lemma split_interval(p : (Int) -> Bool, lo : Int, mid : Int, hi : Int) where {
+  proof_decrease: span(mid,hi),
+  proof_require: lo <= mid,
+  proof_require: mid <= hi,
+  proof_ensure: count_if(p,lo,hi) == count_if(p,lo,mid)+count_if(p,mid,hi),
+} {
+  if mid < hi {
+    split_interval(p,lo,mid,hi-1)
+    if p(hi-1) {
+      proof_assert count_if(p,lo,hi) == 1+count_if(p,lo,hi-1)
+      proof_assert count_if(p,mid,hi) == 1+count_if(p,mid,hi-1)
+    } else {
+      proof_assert count_if(p,lo,hi) == count_if(p,lo,hi-1)
+      proof_assert count_if(p,mid,hi) == count_if(p,mid,hi-1)
+    }
+  } else {
+    proof_assert mid == hi && count_if(p,mid,hi) == 0
+  }
+}
+
 lemma count_additive(p : (Int) -> Bool, lo : Int, mid : Int, hi : Int) where {
   proof_ensure: additive_count(p,lo,mid,hi),
-} {}
+} {
+  if lo <= mid && mid <= hi { split_interval(p,lo,mid,hi) }
+}
 
 // A small gap may use any remaining row. By its cutoff date the block
 // already has enough proportional capacity to pay for that row's rank.
@@ -71,32 +101,94 @@ predicate reassociate(a : Int, b : Int, c : Int) {
 }
 lemma triple_product(a : Int, b : Int, c : Int) where {
   proof_ensure: reassociate(a,b,c),
-} {}
+} {
+  proof_assert (a*b)*c == a*(b*c)
+  proof_assert b*c == c*b
+  proof_assert a*(c*b) == (a*c)*b
+  proof_assert a*(b*c) == (b*c)*a
+}
 
 predicate empty_count(p : (Int) -> Bool, a : Int, b : Int) {
   (∀ i : Int, a <= i && i < b → !p(i)) → count_if(p,a,b) == 0
 }
+predicate no_matches(p : (Int) -> Bool, a : Int, b : Int) { ∀ i : Int, a <= i && i < b → !p(i) }
+
+lemma count_no_matches(p : (Int) -> Bool, a : Int, b : Int) where {
+  proof_decrease: span(a,b),
+  proof_require: a <= b,
+  proof_require: no_matches(p,a,b),
+  proof_ensure: count_if(p,a,b) == 0,
+} {
+  if a < b {
+    proof_assert no_matches(p,a,b-1)
+    count_no_matches(p,a,b-1)
+    proof_assert !p(b-1)
+    proof_assert count_if(p,a,b) == count_if(p,a,b-1)
+  } else {
+    proof_assert a == b
+    proof_assert count_if(p,a,a) == 0
+  }
+}
+
 lemma empty_interval(p : (Int) -> Bool, a : Int, b : Int) where {
   proof_ensure: empty_count(p,a,b),
-} {}
+} {
+  if b < a { proof_assert count_if(p,a,b) == 0 } else {
+    if no_matches(p,a,b) { count_no_matches(p,a,b) }
+  }
+}
 
 predicate upper_strict(a : Int, b : Int, c : Int) { a <= b && b < c → a < c }
-lemma chain_strict(a : Int, b : Int, c : Int) where { proof_ensure: upper_strict(a,b,c), } {}
+lemma chain_strict(a : Int, b : Int, c : Int) where { proof_ensure: upper_strict(a,b,c), } {
+  if a <= b && b < c {
+    proof_assert b <= c-1
+    chain_bounds(a,b,c-1)
+    proof_assert a <= c-1
+  }
+}
 
 predicate lower_strict(a : Int, b : Int, c : Int) { a < b && b <= c → a < c }
-lemma strict_chain(a : Int, b : Int, c : Int) where { proof_ensure: lower_strict(a,b,c), } {}
+lemma strict_chain(a : Int, b : Int, c : Int) where { proof_ensure: lower_strict(a,b,c), } {
+  if a < b && b <= c {
+    proof_assert a+1 <= b
+    chain_bounds(a+1,b,c)
+    proof_assert a+1 <= c
+  }
+}
 
 predicate replace_factor(a : Int, b : Int, c : Int) { a == b → a*c == b*c }
-lemma same_factor(a : Int, b : Int, c : Int) where { proof_ensure: replace_factor(a,b,c), } {}
+lemma same_factor(a : Int, b : Int, c : Int) where { proof_ensure: replace_factor(a,b,c), } {
+  if a == b {
+    proof_assert (a-b)*c == 0
+    proof_assert a*c-b*c == (a-b)*c
+  }
+}
 
 predicate replace_total(a : Int, b : Int, c : Int, den : Int) { a == b → (a+c)*den == (b+c)*den }
-lemma same_total(a : Int, b : Int, c : Int, den : Int) where { proof_ensure: replace_total(a,b,c,den), } {}
+lemma same_total(a : Int, b : Int, c : Int, den : Int) where { proof_ensure: replace_total(a,b,c,den), } {
+  if a == b {
+    proof_assert a+c == b+c
+    same_factor(a+c,b+c,den)
+  }
+}
 
 predicate upper_bound(a : Int, b : Int, c : Int) { a <= b && b <= c → a <= c }
-lemma chain_bounds(a : Int, b : Int, c : Int) where { proof_ensure: upper_bound(a,b,c), } {}
+lemma chain_bounds(a : Int, b : Int, c : Int) where { proof_ensure: upper_bound(a,b,c), } {
+  if a <= b && b <= c {
+    proof_assert 0 <= b-a && 0 <= c-b
+    proof_assert c-a == (c-b)+(b-a)
+    proof_assert 0 <= c-a
+  }
+}
 
 predicate positive_sum(a : Int, b : Int) { 0 <= a && 0 < b → 0 < a+b }
-lemma sum_positive(a : Int, b : Int) where { proof_ensure: positive_sum(a,b), } {}
+lemma sum_positive(a : Int, b : Int) where { proof_ensure: positive_sum(a,b), } {
+  if 0 <= a && 0 < b {
+    proof_assert 1 <= b && b <= a+b
+    chain_bounds(1,b,a+b)
+    proof_assert 1 <= a+b
+  }
+}
 
 // Before the last day, a positive weight gives a strictly negative rank cutoff.
 lemma negative_offset(h : Int, m : Int, u : Int, w : Int) where {

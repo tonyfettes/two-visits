@@ -23,7 +23,12 @@ lemma checked_day(word : FixedArray[Int], first : FixedArray[Int], second : Fixe
   proof_require: word[t] < first.length(),
   proof_require: @edf.is_visit(t,first[word[t]],second[word[t]]),
   proof_ensure: @edf.covers_prefix(word,first,second,t+1),
-} {}
+} {
+  // Apply covered_day to each t-or-earlier index; its two cases keep the old
+  // pair of witnesses or use the pair just checked for word[t].
+  proof_assert ∀ j : Int, 0 <= j && j < t+1 → 0 <= word[j] && word[j] < first.length()
+  proof_assert ∀ j : Int, 0 <= j && j < t+1 → @edf.is_visit(j,first[word[j]],second[word[j]])
+}
 
 lemma visits_for_job(word : FixedArray[Int], first : FixedArray[Int], second : FixedArray[Int], job : Int, day : Int) where {
   proof_require: @edf.covers_prefix(word,first,second,word.length()),

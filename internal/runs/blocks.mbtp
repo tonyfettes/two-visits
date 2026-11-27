@@ -37,7 +37,10 @@ lemma consecutive_at(rows : FixedArray[Int], lo : Int, hi : Int, i : Int) where 
   proof_require: lo <= i,
   proof_require: i < hi,
   proof_ensure: rows[i] == rows[lo] + i - lo,
-} {}
+} {
+  // Specialize the consecutive-row equality at the requested index.
+  proof_assert ∀ j : Int, lo <= j && j < hi → rows[j] == rows[lo]+j-lo
+}
 
 lemma same_ending(rows : FixedArray[Int], a : Int, lo : Int, hi : Int) where {
   proof_require: maximal_run(rows, a, hi),
@@ -89,7 +92,11 @@ lemma include_thin_run(rows : FixedArray[Int], lo : Int, hi : Int) where {
   proof_require: maximal_run(rows, lo, hi),
   proof_require: 2 * (hi - lo) <= rows[hi - 1],
   proof_ensure: thin_before(rows, hi),
-} {}
+} {
+  proof_assert ∀ a : Int, ∀ b : Int, maximal_run(rows,a,b) && b <= lo → 2*(b-a) <= rows[b-1]
+  // endpoint_included handles every run ending inside the new interval.
+  proof_assert ∀ a : Int, ∀ b : Int, maximal_run(rows,a,b) && lo < b && b <= hi → 2*(b-a) <= rows[b-1]
+}
 
 lemma extend_run_at(rows : FixedArray[Int], lo : Int, hi : Int, j : Int) where {
   proof_require: lo < hi,
@@ -109,4 +116,9 @@ lemma extend_run(rows : FixedArray[Int], lo : Int, hi : Int) where {
   proof_require: consecutive_rows(rows, lo, hi),
   proof_require: rows[hi] - rows[hi - 1] == 1,
   proof_ensure: consecutive_rows(rows, lo, hi + 1),
-} {}
+} {
+  extend_run_at(rows,lo,hi,hi)
+  proof_assert rows[hi] == rows[lo]+hi-lo
+  proof_assert ∀ j : Int, lo <= j && j < hi → rows[j] == rows[lo]+j-lo
+  proof_assert ∀ j : Int, lo <= j && j < hi+1 → j < hi || j == hi
+}

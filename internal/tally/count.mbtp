@@ -76,7 +76,12 @@ pub predicate scaled_test_at(rank : (Int) -> Int, k : Int, x : Int, i : Int) {
 
 pub lemma scaled_test(rank : (Int) -> Int, k : Int, x : Int, i : Int) where {
   proof_ensure: scaled_test_at(rank,k,x,i),
-} {}
+} {
+  // Evaluate the scaled_filter closure at the supplied index.
+  if rank(i)*k <= x { proof_assert scaled_filter(rank,k,x)(i) } else {
+    proof_assert !scaled_filter(rank,k,x)(i)
+  }
+}
 
 pub fn scaled_ranks(rank : (Int) -> Int, m : Int, k : Int, x : Int) -> Int {
   count_if(scaled_filter(rank,k,x),0,m)
@@ -115,4 +120,30 @@ pub lemma scaled_rank_count(rank : (Int) -> Int, m : Int, k : Int, x : Int, c : 
   rank_count(rank,m,x/k)
   proof_assert c <= x/k
   proof_assert c*k <= (x/k)*k
+}
+
+// Apply the paid-rank theorem to a concrete rank function and available share.
+pub predicate scaled_rank_bound(rank : (Int) -> Int, m : Int, den : Int, threshold : Int, count : Int) {
+  0 <= m && 0 < den && 0 <= threshold && row_ranks(rank,m) &&
+  count == scaled_ranks(rank,m,den,threshold) → count*den <= threshold
+}
+
+lemma apply_scaled_rank_count(rank : (Int) -> Int, m : Int, den : Int, threshold : Int, count : Int) where {
+  proof_ensure: scaled_rank_bound(rank,m,den,threshold,count),
+} {
+  if 0 <= m && 0 < den && 0 <= threshold && row_ranks(rank,m) && count == scaled_ranks(rank,m,den,threshold) {
+    scaled_rank_count(rank,m,den,threshold,count)
+  }
+}
+
+// A caller can instantiate the induction even when its three indicators are
+// proof-only functions assembled from concrete arrays and deadlines.
+pub predicate union_bound(p : (Int) -> Bool, a : (Int) -> Bool, b : (Int) -> Bool, n : Int) {
+  0 <= n && covered(p,a,b,n) → count_if(p,0,n) <= count_if(a,0,n)+count_if(b,0,n)
+}
+
+lemma apply_union_bound(p : (Int) -> Bool, a : (Int) -> Bool, b : (Int) -> Bool, n : Int) where {
+  proof_ensure: union_bound(p,a,b,n),
+} {
+  if 0 <= n && covered(p,a,b,n) { count_union(p,a,b,n) }
 }

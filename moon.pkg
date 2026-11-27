@@ -5,6 +5,7 @@ import {
   "tonyfettes/two-visits/internal/reservation",
   "tonyfettes/two-visits/internal/allocate",
   "tonyfettes/two-visits/internal/budget",
+  "tonyfettes/two-visits/internal/budget/demand",
   "tonyfettes/two-visits/internal/checker",
   "tonyfettes/two-visits/internal/density",
   "tonyfettes/two-visits/internal/edf",

@@ -123,7 +123,12 @@ pub fn schedule(
   proof_ensure: result => meets_original_inputs(instance, result),
 } {
   let m = @ops.new_meter()
-  construct_calendar(instance, m, m[0])
+  let word = construct_calendar(instance, m, m[0])
+  proof_assert @edf.legal_calendar(instance.deadlines, word)
+  proof_assert ∀ raw : FixedArray[@natural.Nat],
+    restores_calendar(raw, instance, word)
+  proof_assert meets_original_inputs(instance, word)
+  word
 }
 
 ///|
@@ -210,20 +215,57 @@ pub fn schedule_with_cost(
   proof_ensure: result => @work.bounded(deadlines.length(), run_cost(result)),
 } {
   let m = @ops.new_meter()
-  match validate_deadlines(deadlines, m, m[0]) {
+  proof_assert @ops.spent(m) == 0
+  let outcome = validate_deadlines(deadlines, m, m[0])
+  proof_assert @ops.spent(m) <= 23 * deadlines.length() + 20
+  match outcome {
     Accepted(instance) => {
+      proof_assert @density.valid_instance(
+        deadlines,
+        instance.deadlines,
+        @natural.value(instance.scale),
+      )
+      proof_assert @density.validated_prefix(
+        deadlines,
+        instance.deadlines,
+        2 * deadlines.length(),
+        deadlines.length(),
+      )
+      proof_assert @density.positive_prefix(deadlines, deadlines.length())
+      proof_assert @density.classifies_density(deadlines, true)
       proof_assert admissible_input(deadlines)
       proof_assert instance.deadlines.length() == deadlines.length()
-      let word = construct_calendar(instance, m, m[0])
+      let after_validation = m[0]
+      proof_assert @natural.value(after_validation) <=
+        23 * deadlines.length() + 20
+      let word = construct_calendar(instance, m, after_validation)
+      proof_assert @ops.spent(m) <=
+        @natural.value(after_validation) + 800 * deadlines.length() + 256
+      proof_assert @edf.legal_calendar(instance.deadlines, word)
+      proof_assert restores_calendar(deadlines, instance, word)
       proof_assert @original.legal_for_input(deadlines, word)
       let cost = @ops.read(m)
+      proof_assert @natural.value(cost) == @ops.spent(m)
+      proof_assert @natural.value(cost) <=
+        23 * deadlines.length() + 20 + (800 * deadlines.length() + 256)
+      proof_assert @natural.value(cost) <= 823 * deadlines.length() + 276
+      proof_assert 823 * deadlines.length() + 276 <=
+        1024 * deadlines.length() + 512
       proof_assert @natural.value(cost) <= 1024 * deadlines.length() + 512
+      proof_assert within_run_budget(deadlines.length(), cost)
       proof_assert @work.bounded(deadlines.length(), @natural.value(cost))
       Scheduled(word, cost)
     }
     Rejected(reason) => {
+      proof_assert classifies_input(deadlines, Rejected(reason))
+      proof_assert excludes_admissible(deadlines, reason)
+      proof_assert admissible_input(deadlines) == false
       let cost = @ops.read(m)
+      proof_assert @natural.value(cost) <= 23 * deadlines.length() + 20
+      proof_assert 23 * deadlines.length() + 20 <=
+        1024 * deadlines.length() + 512
       proof_assert @natural.value(cost) <= 1024 * deadlines.length() + 512
+      proof_assert within_run_budget(deadlines.length(), cost)
       proof_assert @work.bounded(deadlines.length(), @natural.value(cost))
       Failed(reason, cost)
     }

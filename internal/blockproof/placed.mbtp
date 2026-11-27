@@ -11,7 +11,12 @@ lemma take_shifted(original : Int,shifted : Int,chosen : Int) where {
   proof_require: @geometry.maximum_rank(original,shifted,chosen),
   proof_require: original <= shifted,
   proof_ensure: chosen == shifted,
-} {}
+} {
+  if shifted <= original {
+    proof_assert original == shifted
+    @geometry.take_original(original,shifted,chosen)
+  }
+}
 
 lemma maximum_is_legal(h : Int, i : Int, ep : Int, r : Int) where {
   proof_ensure: max_is_legal(h,i,ep,r),
@@ -38,9 +43,16 @@ predicate all_budget_choices(ds : FixedArray[Int],last : Int,den : Int,i : Int) 
   ∀ b : Int, endpoint_choice(ds,last,den,b,i)
 }
 
+// Universal introduction of explicit_choice: its budget parameter is arbitrary.
 lemma choice_for_budget(ds : FixedArray[Int],last : Int,den : Int,i : Int) where {
   proof_ensure: all_budget_choices(ds,last,den,i),
-} {}
+} {
+  // These two pointwise facts in explicit_choice hold for every mathematical budget.
+  proof_assert ∀ b : Int, @geometry.maximum_rank(i+1,@geometry.endpoint(ds,last,den,b,i)-(last-ds.length()),
+    @geometry.desired_rank(ds,last,den,b,i))
+  proof_assert ∀ b : Int, max_is_legal(last-ds.length(),i,@geometry.endpoint(ds,last,den,b,i),
+    @geometry.desired_rank(ds,last,den,b,i))
+}
 
 lemma concrete_choice(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) where {
   proof_require: @heavy.assignment_valid(ds,last,den,a),

@@ -219,12 +219,21 @@ fn extend_quotient(
   proof_ensure: result => value(result.remainder) < value(divisor),
 } {
   if compare(carry, divisor) < 0 {
+    proof_assert value(carry) < value(divisor)
     { quotient: twice(q), remainder: carry, }
   } else {
     let rest = subtract(carry, divisor)
+    proof_assert value(carry) == value(divisor) + value(rest)
+    proof_assert value(rest) <= value(divisor)
     if compare(rest, divisor) == 0 {
+      proof_assert value(carry) == 2 * value(divisor)
+      proof_assert (2 * value(q) + 2) * value(divisor) ==
+        2 * value(q) * value(divisor) + value(carry)
       { quotient: Two(q), remainder: Zero, }
     } else {
+      proof_assert value(rest) < value(divisor)
+      proof_assert (2 * value(q) + 1) * value(divisor) + value(rest) ==
+        2 * value(q) * value(divisor) + value(carry)
       { quotient: One(q), remainder: rest, }
     }
   }
@@ -245,10 +254,21 @@ fn divide(
     Zero => { quotient: Zero, remainder: Zero, }
     One(h) => {
       let prev = divide(h, divisor)
+      proof_assert value(h) ==
+        value(prev.quotient) * value(divisor) + value(prev.remainder)
+      proof_assert value(One(prev.remainder)) <= 2 * value(divisor)
+      proof_assert value(x) ==
+        2 * value(prev.quotient) * value(divisor) + value(One(prev.remainder))
       extend_quotient(prev.quotient, One(prev.remainder), divisor)
     }
     Two(h) => {
       let prev = divide(h, divisor)
+      proof_assert value(h) ==
+        value(prev.quotient) * value(divisor) + value(prev.remainder)
+      // Here a carry of exactly twice the divisor is possible.
+      proof_assert value(Two(prev.remainder)) <= 2 * value(divisor)
+      proof_assert value(x) ==
+        2 * value(prev.quotient) * value(divisor) + value(Two(prev.remainder))
       extend_quotient(prev.quotient, Two(prev.remainder), divisor)
     }
   }
@@ -264,8 +284,22 @@ pub fn ceil_div(
   proof_ensure: result => value(x) <= value(result) * value(divisor),
 } {
   let parts = divide(x, divisor)
+  proof_assert value(x) ==
+    value(parts.quotient) * value(divisor) + value(parts.remainder)
+  proof_assert 0 <= value(parts.remainder) &&
+    value(parts.remainder) < value(divisor)
   match parts.remainder {
-    Zero => parts.quotient
-    _ => successor(parts.quotient)
+    Zero => {
+      proof_assert value(x) == value(parts.quotient) * value(divisor)
+      proof_assert (value(parts.quotient) - 1) * value(divisor) ==
+        value(x) - value(divisor)
+      parts.quotient
+    }
+    _ => {
+      proof_assert 0 < value(parts.remainder)
+      proof_assert value(parts.quotient) * value(divisor) < value(x)
+      proof_assert value(x) < (value(parts.quotient) + 1) * value(divisor)
+      successor(parts.quotient)
+    }
   }
 }

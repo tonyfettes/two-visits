@@ -3,6 +3,7 @@ import {
   "tonyfettes/two-visits/internal/density",
   "tonyfettes/two-visits/internal/eligibility",
   "tonyfettes/two-visits/internal/heavy",
+  "tonyfettes/two-visits/internal/heavy/geometry",
   "tonyfettes/two-visits/internal/order",
   "tonyfettes/two-visits/internal/reservation",
   "tonyfettes/two-visits/internal/runs",

@@ -23,7 +23,13 @@ predicate cross_step(x : Int, y : Int, term : Int, other : Int, k : Int, l : Int
 
 lemma add_cross_products(x : Int, y : Int, term : Int, other : Int, k : Int, l : Int, total : Int, nextsum : Int) where {
   proof_ensure: cross_step(x,y,term,other,k,l,total,nextsum),
-} {}
+} {
+  if x*l == y*k && term*l == other*k && total == x+term && nextsum == y+other {
+    proof_assert total*l == x*l+term*l
+    proof_assert x*l+term*l == y*k+other*k
+    proof_assert y*k+other*k == nextsum*k
+  }
+}
 
 lemma rescale_sum(ds : FixedArray[@natural.Nat], k : Int, l : Int, n : Int) where {
   proof_decrease: n,
@@ -73,7 +79,29 @@ lemma scale_independent(ds : FixedArray[@natural.Nat], k : Int, l : Int) where {
   proof_assert same_comparison(weight_sum(ds,k,ds.length()),k,weight_sum(ds,l,ds.length()),l)
 }
 
+// If k certifies acceptance, changing to any positive common denominator l
+// gives the same comparison. Thus l cannot simultaneously certify rejection.
+lemma exclude_opposite_scales(ds : FixedArray[@natural.Nat], k : Int, l : Int) where {
+  proof_require: common_den(ds,ds.length(),k),
+  proof_require: weight_sum(ds,k,ds.length()) <= k,
+  proof_require: common_den(ds,ds.length(),l),
+  proof_require: l < weight_sum(ds,l,ds.length()),
+  proof_ensure: false,
+} {
+  scale_independent(ds,k,l)
+  proof_assert weight_sum(ds,l,ds.length()) <= l
+}
+
 pub lemma unique_classification(ds : FixedArray[@natural.Nat]) where {
   proof_require: classifies_density(ds,true),
   proof_ensure: classifies_density(ds,false) == false,
-} {}
+} {
+  if classifies_density(ds,false) {
+    proof_assert ∃ k : Int, common_den(ds,ds.length(),k) && weight_sum(ds,k,ds.length()) <= k
+    proof_assert ∃ l : Int, common_den(ds,ds.length(),l) && l < weight_sum(ds,l,ds.length())
+    // The two independent existential witnesses would satisfy the contradictory
+    // premises of exclude_opposite_scales.
+    proof_assert ∀ k : Int, ∀ l : Int, common_den(ds,ds.length(),k) && weight_sum(ds,k,ds.length()) <= k && common_den(ds,ds.length(),l) → weight_sum(ds,l,ds.length()) <= l
+    proof_assert false
+  }
+}

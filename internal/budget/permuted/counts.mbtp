@@ -36,11 +36,16 @@ predicate same_cutoff(first : Int, second : Int, a : Int, b : Int, u : Int) {
 
 lemma same_day_sum(first : Int, second : Int, a : Int, b : Int, u : Int) where {
   proof_ensure: same_cutoff(first,second,a,b,u),
-} {}
+} {
+  if first == a && second == b { proof_assert first+second == a+b }
+}
 
 lemma indicator_value(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], lo : Int, u : Int, r : Int) where {
   proof_ensure: due_by_rank(keys,row_jobs,rows,lo,u)(r) == @demand.row_due(keys,row_jobs,rows,u,lo+r-1),
-} {}
+} {
+  proof_assert due_by_rank(keys,row_jobs,rows,lo,u)(r) == is_due(keys,row_jobs,rows,lo,u,r)
+  proof_assert is_due(keys,row_jobs,rows,lo,u,r) == @demand.row_due(keys,row_jobs,rows,u,lo+r-1)
+}
 
 lemma observe(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], ds : FixedArray[Int], ranks : FixedArray[Int], lo : Int, h : Int, u : Int, n : Int, i : Int) where {
   proof_require: consistent(keys,row_jobs,rows,ds,ranks,lo,h,n),
@@ -67,7 +72,15 @@ predicate count_step(marked : Bool, total : Int, previous : Int) {
 lemma extend_marked(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], lo : Int, u : Int, ranks : FixedArray[Int], n : Int) where {
   proof_require: 0 < n,
   proof_ensure: count_step(ranked_due(keys,row_jobs,rows,lo,u,ranks,n-1),count_marked(keys,row_jobs,rows,lo,u,ranks,n),count_marked(keys,row_jobs,rows,lo,u,ranks,n-1)),
-} {}
+} {
+  // The right endpoint is excluded by Why3's int.NumOf.numof.
+  // Extending [0,n-1) to [0,n) therefore tests only the job at n-1.
+  if ranked_due(keys,row_jobs,rows,lo,u,ranks,n-1) {
+    proof_assert count_marked(keys,row_jobs,rows,lo,u,ranks,n) == count_marked(keys,row_jobs,rows,lo,u,ranks,n-1)+1
+  } else {
+    proof_assert count_marked(keys,row_jobs,rows,lo,u,ranks,n) == count_marked(keys,row_jobs,rows,lo,u,ranks,n-1)
+  }
+}
 
 lemma counts_agree(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], ds : FixedArray[Int], ranks : FixedArray[Int], lo : Int, h : Int, u : Int, n : Int) where {
   proof_decrease: n,

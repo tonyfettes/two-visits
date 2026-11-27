@@ -91,8 +91,10 @@ lemma no_conflict(endpoint : (Int) -> Int, gap : (Int) -> Int, n : Int, k : Int,
   proof_ensure: conflicting_pair(endpoint,gap,k,n,i,j) == false,
 } {
   if conflicting_pair(endpoint,gap,k,n,i,j) {
+    proof_assert ∃ x : Int, x == i && conflicting_pair(endpoint,gap,k,n,x,j)
     proof_assert ∃ x : Int, conflicting_pair(endpoint,gap,k,n,x,j)
     proof_assert conflicting_column(endpoint,gap,k,n,j)
+    proof_assert ∃ y : Int, y == j && conflicting_column(endpoint,gap,k,n,y)
     proof_assert ∃ y : Int, conflicting_column(endpoint,gap,k,n,y)
   }
 }
@@ -115,6 +117,7 @@ lemma raw_overlap(endpoint : (Int) -> Int, gap : (Int) -> Int,
   proof_assert ∀ i : Int, ∀ j : Int, 0 <= i && i+k <= j && j < n → endpoint(i) <= endpoint(j)-gap(j)
   proof_assert ∀ i : Int, ∀ j : Int, 0 <= i && i+k <= j && j < n && raw_active(endpoint,gap,i,v) → !raw_active(endpoint,gap,j,v)
   proof_assert spaced(i => raw_active(endpoint,gap,i,v),k,0,n)
+  proof_assert overlap_counted(i => raw_active(endpoint,gap,i,v),k,0,n)
 }
 
 pub predicate rounded_up(e : Int, value : Int, divisor : Int) {
@@ -148,6 +151,12 @@ pub lemma separated_endpoints(den : Int, budget : Int, k : Int, gap : Int,
   proof_assert (e_i-1)*budget+budget*gap < prefix_j*den
   proof_assert lower_strict((e_i-1)*budget+budget*gap,prefix_j*den,e_j*budget)
   proof_assert (e_i - 1 + gap) * budget < e_j * budget
+  if e_j-gap < e_i {
+    proof_assert e_j <= e_i-1+gap
+    multiply_order(e_j,e_i-1+gap,budget)
+    proof_assert e_j*budget <= (e_i-1+gap)*budget
+    proof_assert false
+  }
 }
 
 // No pair of nonnegative indices fits inside an empty prefix.
@@ -161,5 +170,22 @@ pub lemma empty_intervals(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : In
   if 0 <= k && n == 0 {
     proof_assert ∀ i : Int, ∀ j : Int, !conflicting_pair(ep,gap,k,n,i,j)
     proof_assert ∀ j : Int, !conflicting_column(ep,gap,k,n,j)
+  }
+}
+
+// Instantiate the proved separation theorem at the caller's two prefix sums.
+predicate separates_rounded(den : Int, budget : Int, width : Int, gap : Int,
+                           left_sum : Int, right_sum : Int, left : Int, right : Int) {
+  0 < den && 0 < budget && 0 <= gap && budget <= width*den && width*gap <= right_sum-left_sum &&
+  rounded_up(left,left_sum*den,budget) && rounded_up(right,right_sum*den,budget) → left <= right-gap
+}
+
+lemma apply_rounded_separation(den : Int, budget : Int, width : Int, gap : Int,
+                               left_sum : Int, right_sum : Int, left : Int, right : Int) where {
+  proof_ensure: separates_rounded(den,budget,width,gap,left_sum,right_sum,left,right),
+} {
+  if 0 < den && 0 < budget && 0 <= gap && budget <= width*den && width*gap <= right_sum-left_sum &&
+     rounded_up(left,left_sum*den,budget) && rounded_up(right,right_sum*den,budget) {
+    separated_endpoints(den,budget,width,gap,left_sum,right_sum,left,right)
   }
 }

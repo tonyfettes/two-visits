@@ -104,7 +104,12 @@ predicate endpoint_pays(k : Int, d : Int, last : Int, w : Int) {
 
 lemma endpoint_product(k : Int, d : Int, last : Int, w : Int) where {
   proof_ensure: endpoint_pays(k,d,last,w),
-} {}
+} {
+  if 0 <= w && d <= last && k == d*w {
+    proof_assert 0 <= (last-d)*w
+    proof_assert last*w-d*w == (last-d)*w
+  }
+}
 
 predicate majority(m : Int, k : Int, d : Int, w : Int) {
   0 < m && 0 < k && 0 < d && d < 2*m && m*k <= d*w → k < 2*w
@@ -123,13 +128,21 @@ lemma strict_product(x : Int, y : Int, factor : Int) where {
   proof_require: less_than(0,factor),
   proof_require: less_than(x,y),
   proof_ensure: less_than(product(x,factor),product(y,factor)),
-} {}
+} {
+  proof_assert 0 < y-x && 0 < factor
+  proof_assert less_than(0,product(y-x,factor))
+  proof_assert product(y,factor)-product(x,factor) == product(y-x,factor)
+}
 
 lemma product_order(x : Int, y : Int, factor : Int) where {
   proof_require: less_than(0,factor),
   proof_require: at_most(x,y),
   proof_ensure: at_most(product(factor,x),product(factor,y)),
-} {}
+} {
+  proof_assert 0 <= y-x && 0 <= factor
+  proof_assert at_most(0,product(factor,y-x))
+  proof_assert product(factor,y)-product(factor,x) == product(factor,y-x)
+}
 
 lemma scale_strict(x : Int, y : Int, factor : Int) where {
   proof_require: 0 < factor,
@@ -256,6 +269,11 @@ pub lemma cannot_both_be_heavy(keys : FixedArray[Int], jobs : FixedArray[Int], r
   increasing_weight(keys,jobs,rows,k,b,lo)
   increasing_weight(keys,jobs,rows,k,hi,rows.length())
   proof_assert @eligibility.prefix_weight(keys,jobs,k,0) == 0
+  proof_assert @eligibility.prefix_weight(keys,jobs,k,rows.length()) <= k
+  proof_assert @eligibility.interval_weight(keys,jobs,k,a,b) + @eligibility.interval_weight(keys,jobs,k,lo,hi) <= k
+  proof_assert k < 2*@eligibility.interval_weight(keys,jobs,k,a,b)
+  proof_assert k < 2*@eligibility.interval_weight(keys,jobs,k,lo,hi)
+  proof_assert 2*k < 2*(@eligibility.interval_weight(keys,jobs,k,a,b) + @eligibility.interval_weight(keys,jobs,k,lo,hi))
 }
 
 pub lemma thin_alternative(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], k : Int, a : Int, b : Int, lo : Int, hi : Int) where {
@@ -280,4 +298,6 @@ predicate equivalent_weight(m : Int, k : Int, d : Int, w : Int, actual : Int) {
 
 lemma substitute_weight(m : Int, k : Int, d : Int, w : Int, actual : Int) where {
   proof_ensure: equivalent_weight(m,k,d,w,actual),
-} {}
+} {
+  if actual == w { proof_assert d*actual == d*w }
+}

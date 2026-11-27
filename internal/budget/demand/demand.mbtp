@@ -35,14 +35,18 @@ lemma date_at(rows : FixedArray[Int], lo : Int, n : Int, h : Int, i : Int) where
   proof_require: 0 <= i,
   proof_require: i < n,
   proof_ensure: rows[lo+i] == h+i+1,
-} {}
+} {
+  proof_assert ∀ j : Int, 0 <= j && j < n → rows[lo+j] == h+j+1
+}
 
 lemma timely_at(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], lo : Int, n : Int, i : Int) where {
   proof_require: timely(keys,row_jobs,rows,lo,n),
   proof_require: 0 <= i,
   proof_require: i < n,
   proof_ensure: rows[lo+i] <= keys[row_jobs[lo+i]],
-} {}
+} {
+  proof_assert ∀ j : Int, 0 <= j && j < n → rows[lo+j] <= keys[row_jobs[lo+j]]
+}
 
 lemma count_dates(rows : FixedArray[Int], lo : Int, n : Int, h : Int, u : Int) where {
   proof_decrease: n,

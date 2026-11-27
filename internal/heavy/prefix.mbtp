@@ -3,6 +3,10 @@ pub lemma sum_steps(ds : FixedArray[Int], last : Int, k : Int, i : Int) where {
   proof_ensure: weights(ds,k,i+1) == weights(ds,k,i) + weight(ds,k,i),
   proof_ensure: gap_sum(ds,last,i+1) == gap_sum(ds,last,i) + (last - ds[i]),
 } {
+  // geometry.sum_steps proves the two recurrences for the underlying arrays.
+  proof_assert @geometry.extended_sums(ds,last,k,i)
+  proof_assert weights(ds,k,i) == @geometry.weights(ds,k,i) && weight(ds,k,i) == @geometry.weight(ds,k,i)
+  proof_assert gap_sum(ds,last,i) == @geometry.gap_sum(ds,last,i)
 }
 
 pub lemma active_gap(ds : FixedArray[Int], last : Int, k : Int, i : Int, w : Int, b : Int) where {
@@ -17,6 +21,11 @@ pub lemma active_gap(ds : FixedArray[Int], last : Int, k : Int, i : Int, w : Int
   proof_ensure: 0 <= endpoint(ds,last,k,b,i),
   proof_ensure: endpoint(ds,last,k,b,i) <= ds[i],
 } {
+  // Transport geometry.active_gap through this package's model projections.
+  proof_assert @geometry.admissible(ds,last,k)
+  proof_assert w == @geometry.weights(ds,k,ds.length()) && b == @geometry.gap_budget(ds,last,k,ds.length())
+  proof_assert @geometry.large_gap_bound(ds,last,k,i,w,b)
+  proof_assert endpoint(ds,last,k,b,i) == @geometry.endpoint(ds,last,k,b,i)
 }
 
 // Logical equality lets congruence substitute a converted integer directly
@@ -24,9 +33,13 @@ pub lemma active_gap(ds : FixedArray[Int], last : Int, k : Int, i : Int, w : Int
 #proof_import("int.Int")
 predicate same_integer(x : Int, y : Int) = "(=)"
 
+// Equality of two MoonBit integers is equality of their mathematical values.
 lemma value_equality(x : Int, y : Int) where {
   proof_require: x == y,
   proof_ensure: same_integer(x,y),
-} {}
+} {
+  // Antisymmetry identifies the two values in the mathematical integer model.
+  proof_assert x <= y && y <= x
+}
 
 predicate integer_equality(x : Int, y : Int) { same_integer(x,y) }

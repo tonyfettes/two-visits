@@ -11,16 +11,28 @@ pub predicate covers_cutoff(ds : FixedArray[Int], last : Int, den : Int, a : @he
   funded_work(cutoff_units(ds,last,a,u),den,@natural.value(a.weight),u)
 }
 
+// These two directions unfold covers_cutoff at the very same cutoff.
 lemma pack_cutoff(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, u : Int) where {
   proof_require: funded_work(cutoff_units(ds,last,a,u),den,@natural.value(a.weight),u),
   proof_ensure: covers_cutoff(ds,last,den,a,u),
-} {}
+} {
+  // Unfold the scalar inequality shared by the two representations.
+  proof_assert cutoff_units(ds,last,a,u)*den < @natural.value(a.weight)*u+den
+}
 
 lemma unpack_cutoff(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, u : Int) where {
   proof_require: covers_cutoff(ds,last,den,a,u),
   proof_ensure: funded_work(cutoff_units(ds,last,a,u),den,@natural.value(a.weight),u),
-} {}
+} {
+  // Unfold the scalar inequality shared by the two representations.
+  proof_assert cutoff_units(ds,last,a,u)*den < @natural.value(a.weight)*u+den
+}
 
+// cutoff_units is defined by adding these two counts.
 lemma count_work(ds : FixedArray[Int],last : Int,a : @heavy.Assignment,u : Int) where {
   proof_ensure: exact(cutoff_units(ds,last,a,u),@capacity.reserved_count(last-ds.length(),ds.length(),u)+assigned_due(ds,last,a,u)),
-} {}
+} {
+  proof_assert assigned_due(ds,last,a,u) == @capacity.concrete_due_count(ds,last,a.ranks,u,ds.length())
+  proof_assert cutoff_units(ds,last,a,u) == @capacity.reserved_count(last-ds.length(),ds.length(),u) +
+    @capacity.concrete_due_count(ds,last,a.ranks,u,ds.length())
+}

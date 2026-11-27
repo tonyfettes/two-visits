@@ -160,7 +160,13 @@ predicate scaled_order(a : Int, b : Int, factor : Int) {
 
 lemma multiply_order(a : Int, b : Int, factor : Int) where {
   proof_ensure: scaled_order(a,b,factor),
-} {}
+} {
+  if a <= b && 0 <= factor {
+    proof_assert 0 <= b-a
+    proof_assert 0 <= (b-a)*factor
+    proof_assert b*factor-a*factor == (b-a)*factor
+  }
+}
 
 predicate cancel_scale(a : Int, b : Int, factor : Int) {
   0 < factor && a*factor <= b*factor → a <= b
@@ -202,7 +208,12 @@ predicate distributes(c : Int, a : Int, b : Int, total : Int) {
 
 lemma distribution(c : Int, a : Int, b : Int, total : Int) where {
   proof_ensure: distributes(c,a,b,total),
-} {}
+} {
+  if total == a+b {
+    proof_assert c*total == c*(a+b)
+    proof_assert c*(a+b) == c*a+c*b
+  }
+}
 
 lemma prefix_load(keys : FixedArray[Int], jobs : FixedArray[Int], k : Int, j : Int, m : Int) where {
   proof_decrease: m,

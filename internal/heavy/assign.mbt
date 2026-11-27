@@ -950,7 +950,10 @@ pub fn assign_block(
 } {
   let n = @ops.length(meter, input.deadlines, before)
   let ranks = @ops.make(meter, n, 0, meter[0])
+  // Accumulate the verified charges of allocation, measurement, classification and both placement passes.
+  proof_assert @ops.spent(meter) == @natural.value(before) + n + 2
   let totals = measure_block(input, meter, meter[0])
+  proof_assert @ops.spent(meter) <= @natural.value(before) + 10 * n + 11
   proof_assert measured(
     input.deadlines,
     input.last,
@@ -959,7 +962,15 @@ pub fn assign_block(
     totals.budget,
   )
   let large = count_large(input, totals, meter, meter[0])
+  proof_assert @ops.spent(meter) <= @natural.value(before) + 21 * n + 13
+  proof_assert 0 <= large && large <= n
   place_large(input, totals, ranks, large, meter, meter[0])
+  proof_assert @ops.spent(meter) <=
+    @natural.value(before) + 21 * n + 19 * large + 15
   fill_small(input, totals, ranks, large, meter, meter[0])
+  proof_assert @ops.spent(meter) <=
+    @natural.value(before) + 33 * n + 19 * large + 17
+  proof_assert 33 * n + 19 * large + 17 <= 52 * n + 17 &&
+    52 * n + 17 <= 64 * n + 32
   { ranks, large, weight: totals.weight, budget: totals.budget, }
 }

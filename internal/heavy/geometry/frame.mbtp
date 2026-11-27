@@ -36,6 +36,7 @@ pub lemma store_preserves_prefix(a : FixedArray[Int], i : Int, v : Int, n : Int)
   proof_ensure: same_prefix(a,store(a,i,v),n),
 } {
   proof_assert ∀ j : Int, 0 <= j && j < n → j != i
+  proof_assert ∀ j : Int, 0 <= j && j < n → store(a,i,v)[j] == a[j]
 }
 
 lemma rank_frame(ds : FixedArray[Int], last : Int, k : Int, w : Int, b : Int,

@@ -4,6 +4,9 @@
 fn pick_index(p : (Int) -> Bool) -> Int = "pick"
 
 #proof_import("set.Set")
+predicate member(i : Int, indices : (Int) -> Bool) = "mem"
+
+#proof_import("set.Set")
 predicate empty_selection(p : (Int) -> Bool) = "is_empty"
 
 pub predicate bad_pair(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int, i : Int, j : Int) {
@@ -20,7 +23,14 @@ fn left_indices(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int, j : Int
 
 predicate picks_member(indices : (Int) -> Bool) { !empty_selection(indices) → indices(pick_index(indices)) }
 
-lemma pick_selected(indices : (Int) -> Bool) where { proof_ensure: picks_member(indices), } {}
+// This is the membership property of Why3 Set.pick for a nonempty set.
+lemma pick_selected(indices : (Int) -> Bool) where { proof_ensure: picks_member(indices), } {
+  if !empty_selection(indices) {
+    proof_assert member(pick_index(indices),indices)
+    // The characteristic function of a Why3 set returns its membership predicate.
+    proof_assert member(pick_index(indices),indices) == indices(pick_index(indices))
+  }
+}
 
 pub fn bad_right(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int) -> Int {
   pick_index(right_indices(ep,gap,k,n))
@@ -42,6 +52,8 @@ pub lemma exhibit_bad_pair(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : I
   proof_assert ∃ j : Int, @capacity.conflicting_column(ep,gap,k,n,j)
   proof_assert !empty_selection(right_indices(ep,gap,k,n))
   proof_assert picks_member(right_indices(ep,gap,k,n))
+  proof_assert right_indices(ep,gap,k,n)(pick_index(right_indices(ep,gap,k,n)))
+  proof_assert right_indices(ep,gap,k,n)(bad_right(ep,gap,k,n))
   proof_assert @capacity.conflicting_column(ep,gap,k,n,bad_right(ep,gap,k,n))
   proof_assert ∃ i : Int, @capacity.conflicting_pair(ep,gap,k,n,i,bad_right(ep,gap,k,n))
   proof_assert !empty_selection(left_indices(ep,gap,k,n,bad_right(ep,gap,k,n)))

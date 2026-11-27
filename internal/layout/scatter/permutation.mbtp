@@ -149,12 +149,20 @@ lemma member_witness(src : FixedArray[Int], value : Int, n : Int, j : Int) where
   proof_require: j < n,
   proof_require: src[j] == value,
   proof_ensure: member_at(src,value,n),
-} {}
+} {
+  // j provides both the index bound and the observed value for this witness.
+  proof_assert 0 <= j && j < n && src[j] == value
+  proof_assert ∃ i : Int, 0 <= i && i < n && src[i] == value
+}
 
 lemma imported_member(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int, d : Int) where {
   proof_require: comes_from(jobs,row_jobs,ranks,lo,d),
   proof_ensure: member_at(jobs,row_jobs[d],row_jobs.length()),
-} {}
+} {
+  proof_assert ∃ j : Int, came_from(jobs,row_jobs,ranks,lo,d,j)
+  proof_assert ∀ j : Int, came_from(jobs,row_jobs,ranks,lo,d,j) →
+    0 <= j && j < row_jobs.length() && jobs[j] == row_jobs[d]
+}
 
 lemma exported_member(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int, j : Int) where {
   proof_require: relocated(jobs,row_jobs,ranks,lo),
@@ -165,6 +173,14 @@ lemma exported_member(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks 
   proof_ensure: member_at(row_jobs,jobs[j],row_jobs.length()),
 } {
   proof_assert row_jobs[destination(lo,ranks,j)] == jobs[j]
+  if lo <= j && j < lo+ranks.length() {
+    proof_assert destination(lo,ranks,j) == lo+ranks[j-lo]-1
+    proof_assert 0 <= lo+ranks[j-lo]-1 && lo+ranks[j-lo]-1 < row_jobs.length()
+    member_witness(row_jobs,row_jobs[lo+ranks[j-lo]-1],row_jobs.length(),lo+ranks[j-lo]-1)
+  } else {
+    proof_assert destination(lo,ranks,j) == j
+    member_witness(row_jobs,row_jobs[j],row_jobs.length(),j)
+  }
 }
 
 pub lemma scatter_permutation(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int) where {

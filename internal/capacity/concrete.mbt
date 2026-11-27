@@ -43,7 +43,36 @@ pub fn whole_concrete_due(
     u,
   ),
 } {
-  ()
+  proof_assert concrete_due_count(ds, last, ranks, u, ds.length()) ==
+    count_if(
+      heavy_indicators(
+        last - ds.length(),
+        ds.length(),
+        ranks,
+        deadline_gaps(ds, last),
+        u,
+      ),
+      0,
+      ds.length(),
+    )
+  proof_assert heavy_cutoff_count(
+      last - ds.length(),
+      ds.length(),
+      ranks,
+      deadline_gaps(ds, last),
+      u,
+    ) ==
+    count_if(
+      heavy_indicators(
+        last - ds.length(),
+        ds.length(),
+        ranks,
+        deadline_gaps(ds, last),
+        u,
+      ),
+      0,
+      ds.length(),
+    )
 }
 
 ///|
@@ -67,5 +96,7 @@ pub fn establish_spacing(
   proof_require: rounded_up(right, right_sum * den, budget),
   proof_ensure: left <= right - gap,
 } {
-  ()
+  proof_assert separates_rounded(
+    den, budget, width, gap, left_sum, right_sum, left, right,
+  )
 }

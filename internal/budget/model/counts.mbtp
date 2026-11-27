@@ -13,7 +13,9 @@ lemma corresponding_at(p : (Int) -> Bool, a : Int, q : (Int) -> Bool, b : Int, n
   proof_require: 0 <= i,
   proof_require: i < n,
   proof_ensure: p(a+i) == q(b+i),
-} {}
+} {
+  proof_assert ∀ j : Int, 0 <= j && j < n → p(a+j) == q(b+j)
+}
 
 pub lemma compare_counts(p : (Int) -> Bool, a : Int, q : (Int) -> Bool, b : Int, n : Int) where {
   proof_decrease: n,

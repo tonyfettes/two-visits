@@ -5,7 +5,10 @@ lemma rank_at(ranks : FixedArray[Int], n : Int, i : Int) where {
   proof_require: i < n,
   proof_ensure: 1 <= ranks[i],
   proof_ensure: ranks[i] <= n,
-} {}
+} {
+  proof_assert ∀ j : Int, 0 <= j && j < ranks.length() → 0 < ranks[j] && ranks[j] <= ranks.length()
+  proof_assert i < ranks.length()
+}
 
 lemma distinct_at(ranks : FixedArray[Int], n : Int, i : Int, j : Int) where {
   proof_require: @layout.rank_table(ranks),
@@ -82,7 +85,9 @@ lemma consecutive_at(rows : FixedArray[Int], lo : Int, hi : Int, j : Int) where 
   proof_require: lo <= j,
   proof_require: j < hi,
   proof_ensure: rows[j] == rows[lo]+j-lo,
-} {}
+} {
+  proof_assert ∀ i : Int, lo <= i && i < hi → rows[i] == rows[lo]+i-lo
+}
 
 lemma date_at_index(rows : FixedArray[Int], lo : Int, hi : Int, i : Int) where {
   proof_require: @runs.maximal_run(rows,lo,hi),
@@ -197,7 +202,11 @@ lemma assigned_block_total(keys : FixedArray[Int], order : FixedArray[Int], ds :
 lemma charge_units(units : Int, den : Int, weight : Int, u : Int) where {
   proof_require: @blockproof.funded_work(units,den,weight,u),
   proof_ensure: units*den < weight*u+den,
-} {}
+} {
+  // funded_work is defined by a strict inequality. Its opposite contradicts
+  // the stated budget for this many units.
+  if weight*u+den <= units*den { proof_assert !@blockproof.funded_work(units,den,weight,u) }
+}
 
 lemma finish_values(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
                   ds : FixedArray[Int], a : @heavy.Assignment, den : Int, lo : Int, hi : Int, u : Int, dates : Int, due : Int, weight : Int) where {
@@ -255,6 +264,30 @@ lemma scattered_capacity_at(keys : FixedArray[Int], row_jobs : FixedArray[Int], 
   finish_values(keys,row_jobs,rows,order,ds,a,den,lo,hi,u,@demand.count_dates_in(rows,lo,hi,u),@permuted.observe_count(ds,rows[hi-1],a.ranks,u),@natural.to_bounded_int(a.weight,den))
 }
 
+predicate funded_before(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int], den : Int, lo : Int, hi : Int, limit : Int) {
+  ∀ u : Int, 0 <= u && u < limit → @model.heavy_paid_at(keys,row_jobs,rows,order,den,lo,hi,u)
+}
+
+lemma cover_scattered_cutoffs(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
+                      ds : FixedArray[Int], a : @heavy.Assignment, den : Int, lo : Int, hi : Int, limit : Int) where {
+  proof_decrease: limit,
+  proof_require: 0 <= limit,
+  proof_require: limit <= 2*rows.length(),
+  proof_require: @runs.planning_input(keys,order,rows,den),
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_require: ds.length() == hi-lo,
+  proof_require: @layout.copies_slice(keys,order,ds,lo,hi-lo),
+  proof_require: @heavy.admissible(ds,rows[hi-1],den),
+  proof_require: @heavy.assignment_valid(ds,rows[hi-1],den,a),
+  proof_require: @layout.scattered(row_jobs,order,a.ranks,lo,hi-lo),
+  proof_ensure: funded_before(keys,row_jobs,rows,order,den,lo,hi,limit),
+} {
+  if limit > 0 {
+    cover_scattered_cutoffs(keys,row_jobs,rows,order,ds,a,den,lo,hi,limit-1)
+    scattered_capacity_at(keys,row_jobs,rows,order,ds,a,den,lo,hi,limit-1)
+  }
+}
+
 pub lemma scattered_share(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
                       ds : FixedArray[Int], a : @heavy.Assignment, den : Int, lo : Int, hi : Int) where {
   proof_require: @runs.planning_input(keys,order,rows,den),
@@ -265,7 +298,9 @@ pub lemma scattered_share(keys : FixedArray[Int], row_jobs : FixedArray[Int], ro
   proof_require: @heavy.assignment_valid(ds,rows[hi-1],den,a),
   proof_require: @layout.scattered(row_jobs,order,a.ranks,lo,hi-lo),
   proof_ensure: @model.heavy_share(keys,row_jobs,rows,order,den,lo,hi),
-} {}
+} {
+  cover_scattered_cutoffs(keys,row_jobs,rows,order,ds,a,den,lo,hi,2*rows.length())
+}
 
 
 pub predicate heavy_share(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int],

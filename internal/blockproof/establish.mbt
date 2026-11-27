@@ -13,7 +13,8 @@ pub fn establish_cutoff(
   proof_require: 0 <= u,
   proof_ensure: covers_cutoff(ds, last, den, a, u),
 } {
-  ()
+  proof_assert @geometry.admissible(ds, last, den)
+  proof_assert assignment_funds_cutoff(ds, last, den, a, u)
 }
 
 ///|

@@ -16,6 +16,12 @@ lemma cutoff_at(ds : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedAr
   proof_ensure: (@edf.cutoff(ds,sk,rows,i) <= u) == (rows[i]+ds[row_jobs[i]] <= u),
 } {
   proof_assert sk[rows[i]-1] == row_jobs[i]
+  if rows[i]+ds[row_jobs[i]] < 2*rows.length() {
+    proof_assert @edf.cutoff(ds,sk,rows,i) == rows[i]+ds[row_jobs[i]]
+  } else {
+    proof_assert @edf.cutoff(ds,sk,rows,i) == 2*rows.length()
+    proof_assert u < rows[i]+ds[row_jobs[i]]
+  }
 }
 
 lemma capped_below_horizon(ds : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], sk : FixedArray[Int], u : Int, hi : Int) where {
@@ -52,8 +58,14 @@ lemma enough_on_day(ds : FixedArray[Int], row_jobs : FixedArray[Int], rows : Fix
 } {
   if u < 2*rows.length() {
     capped_below_horizon(ds,row_jobs,rows,sk,u,rows.length())
+    proof_assert reserved_before(rows,u)+raw_due(ds,row_jobs,rows,u,rows.length()) <= u
+    proof_assert @edf.free_before(sk,u)+reserved_before(rows,u) == u
+    proof_assert raw_due(ds,row_jobs,rows,u,rows.length()) <= @edf.free_before(sk,u)
   } else {
+    proof_assert u == 2*rows.length()
     after_core(rows,u)
+    proof_assert reserved_before(rows,u) == rows.length()
+    proof_assert @edf.free_before(sk,u) == rows.length()
     proof_assert @edf.capped_due(ds,sk,rows,u,rows.length()) <= rows.length()
   }
 }

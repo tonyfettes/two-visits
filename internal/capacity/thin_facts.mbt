@@ -21,5 +21,5 @@ pub fn charge_thin(
   proof_require: a == reserved_count(h, m, u),
   proof_ensure: (a + c) * den <= w * u,
 } {
-  ()
+  proof_assert charged_thin_rows(h, m, den, w, u, c, a)
 }

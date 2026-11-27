@@ -10,12 +10,18 @@ predicate classifies_input(raw : FixedArray[@natural.Nat], result : Validation) 
   }
 }
 
+// Instantiate the deadline restoration theorem with the actual input array.
+predicate restores_calendar(raw : FixedArray[@natural.Nat], instance : Instance, word : FixedArray[Int]) {
+  @density.valid_instance(raw,instance.deadlines,@natural.value(instance.scale)) &&
+  @edf.legal_calendar(instance.deadlines,word) → @original.legal_for_input(raw,word)
+}
+
 lemma checked_calendar_for_input(raw : FixedArray[@natural.Nat], instance : Instance, word : FixedArray[Int]) where {
-  proof_require: @density.valid_instance(raw,instance.deadlines,@natural.value(instance.scale)),
-  proof_require: @edf.legal_calendar(instance.deadlines,word),
-  proof_ensure: @original.legal_for_input(raw,word),
+  proof_ensure: restores_calendar(raw,instance,word),
 } {
-  @original.establish_calendar(raw,instance.deadlines,word)
+  if @density.valid_instance(raw,instance.deadlines,@natural.value(instance.scale)) && @edf.legal_calendar(instance.deadlines,word) {
+    @original.establish_calendar(raw,instance.deadlines,word)
+  }
 }
 
 predicate meets_original_inputs(instance : Instance, word : FixedArray[Int]) {
@@ -61,6 +67,20 @@ predicate admissible_input(raw : FixedArray[@natural.Nat]) {
   @density.classifies_density(raw, true)
 }
 
+predicate excludes_admissible(raw : FixedArray[@natural.Nat], reason : InstanceError) {
+  classifies_input(raw,Rejected(reason)) → !admissible_input(raw)
+}
+
+lemma certified_rejection(raw : FixedArray[@natural.Nat], reason : InstanceError) where {
+  proof_ensure: excludes_admissible(raw,reason),
+} {
+  if classifies_input(raw,Rejected(reason)) && admissible_input(raw) {
+    density_one_accepted(raw,Rejected(reason))
+    proof_assert accepted_input(Rejected(reason)) == false
+    proof_assert false
+  }
+}
+
 predicate checked_run(raw : FixedArray[@natural.Nat], result : ScheduleRun) {
   match result {
     Scheduled(word, _) => admissible_input(raw) && @original.legal_for_input(raw, word)
@@ -68,10 +88,13 @@ predicate checked_run(raw : FixedArray[@natural.Nat], result : ScheduleRun) {
   }
 }
 
-lemma measured_bound(n : Int, cost : @natural.Nat) where {
-  proof_require: 0 <= n,
-  proof_require: @natural.value(cost) <= 1024 * n + 512,
-  proof_ensure: @work.bounded(n, @natural.value(cost)),
+// Use the witnessed logarithmic bound for the cost read from the public meter.
+predicate within_run_budget(n : Int, cost : @natural.Nat) {
+  0 <= n && @natural.value(cost) <= 1024*n+512 → @work.bounded(n,@natural.value(cost))
+}
+
+lemma apply_run_budget(n : Int, cost : @natural.Nat) where {
+  proof_ensure: within_run_budget(n,cost),
 } {
-  @work.establish_natural_bound(n, cost)
+  if 0 <= n && @natural.value(cost) <= 1024*n+512 { @work.establish_natural_bound(n,cost) }
 }

@@ -4,20 +4,57 @@ predicate ordered(ds : FixedArray[Int]) {
   ∀ i : Int, ∀ j : Int, 0 <= i && i <= j && j < ds.length() → ds[i] <= ds[j]
 }
 
-// All gaps between base and target are at least the final gap.
+// Instantiate the array ordering at the pair needed by the gap induction.
 lemma ordered_deadline(ds : FixedArray[Int], i : Int, j : Int) where {
   proof_require: ordered(ds),
   proof_require: 0 <= i,
   proof_require: i <= j,
   proof_require: j < ds.length(),
   proof_ensure: ds[i] <= ds[j],
-} {}
+} {
+  // Fix the first index in the sorted array, then take the second index to be j.
+  proof_assert ∀ t : Int, i <= t && t < ds.length() → ds[i] <= ds[t]
+}
 
+// Ordering is the pairwise clause of geometry.admissible.
 lemma sorted_gaps(ds : FixedArray[Int], last : Int, den : Int) where {
   proof_require: @geometry.admissible(ds,last,den),
   proof_ensure: ordered(ds),
-} {}
+} {
+  // Unpack the pairwise constraint of admissibility on the entire input range.
+  proof_assert ∀ i : Int, ∀ j : Int, 0 <= i && i <= j && j < ds.length() → ds[i] <= ds[j]
+}
 
+// An empty interval contributes zero even when the comparison gap is nonzero.
+predicate empty_gap_product(base : Int, n : Int, gap : Int) {
+  n == base → (n-base)*gap == 0
+}
+
+lemma empty_range_weight(base : Int, n : Int, gap : Int) where {
+  proof_ensure: empty_gap_product(base,n,gap),
+} {
+  if n == base {
+    proof_assert n-base == 0
+    proof_assert (n-base)*gap == 0*gap
+  }
+}
+
+predicate append_gap_bound(n : Int, base : Int, lower : Int, added : Int, previous : Int, total : Int) {
+  (n-1-base)*lower <= previous && lower <= added && total == previous+added →
+    (n-base)*lower <= total
+}
+
+lemma append_gap(n : Int,base : Int,lower : Int,added : Int,previous : Int,total : Int) where {
+  proof_ensure: append_gap_bound(n,base,lower,added,previous,total),
+} {
+  if (n-1-base)*lower <= previous && lower <= added && total == previous+added {
+    proof_assert (n-base)*lower == (n-1-base)*lower+lower
+    proof_assert (n-1-base)*lower+lower <= previous+lower
+    proof_assert previous+lower <= previous+added
+  }
+}
+
+// All gaps between base and target are at least the final gap.
 lemma gap_range(ds : FixedArray[Int], last : Int, base : Int, n : Int, target : Int) where {
   proof_decrease: segment_width(base,n),
   proof_require: 0 <= base,
@@ -32,8 +69,20 @@ lemma gap_range(ds : FixedArray[Int], last : Int, base : Int, n : Int, target : 
     proof_assert 0 <= n-1 && n-1 <= target && target < ds.length()
     ordered_deadline(ds,n-1,target)
     proof_assert @geometry.gap_sum(ds,last,n) == @geometry.gap_sum(ds,last,n-1) + (last-ds[n-1])
+    proof_assert last-ds[target] <= last-ds[n-1]
+    proof_assert (n-1-base)*(last-ds[target]) <= @geometry.gap_sum(ds,last,n-1)-@geometry.gap_sum(ds,last,base)
     proof_assert (n-base)*(last-ds[target]) == (n-1-base)*(last-ds[target]) + (last-ds[target])
-  } else { proof_assert n == base && (n-base)*(last-ds[target]) == 0 }
+    proof_assert @geometry.gap_sum(ds,last,n)-@geometry.gap_sum(ds,last,base) ==
+      (@geometry.gap_sum(ds,last,n-1)-@geometry.gap_sum(ds,last,base))+(last-ds[n-1])
+    proof_assert append_gap_bound(n,base,last-ds[target],last-ds[n-1],
+      @geometry.gap_sum(ds,last,n-1)-@geometry.gap_sum(ds,last,base),
+      @geometry.gap_sum(ds,last,n)-@geometry.gap_sum(ds,last,base))
+  } else {
+    proof_assert exact(n,base)
+    proof_assert empty_gap_product(base,n,last-ds[target])
+    proof_assert exact(@geometry.gap_sum(ds,last,n),@geometry.gap_sum(ds,last,base))
+    proof_assert @geometry.gap_sum(ds,last,n)-@geometry.gap_sum(ds,last,base) == 0
+  }
 }
 
 lemma large_piece(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) where {
@@ -41,11 +90,17 @@ lemma large_piece(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assign
   proof_require: 0 <= i,
   proof_require: i < a.large,
   proof_ensure: @natural.value(a.budget) < (last-ds[i])*@natural.value(a.weight),
-} {}
+} {
+  proof_assert (last-ds[i])*@natural.value(a.weight) > @natural.value(a.budget) &&
+    a.ranks[i] == @geometry.desired_rank(ds,last,den,@natural.value(a.budget),i)
+}
 
+// At length zero, the upper and lower endpoints of the half-open sum coincide.
 lemma no_gaps(ds : FixedArray[Int], last : Int) where {
   proof_ensure: @geometry.gap_sum(ds,last,0) == 0,
-} {}
+} {
+  @geometry.establish_empty_gap(ds,last)
+}
 
 predicate budget_step_le(n : Int, w : Int, b : Int, sum : Int, previous : Int, gap : Int) {
   (n-1)*b <= previous*w && b <= gap*w && sum == previous+gap → n*b <= sum*w

@@ -6,6 +6,22 @@ predicate swept(ranks : FixedArray[Int], large : Int, used : Int, next : Int, da
   (∀ j : Int, large <= j && j < next → ranks[j] <= day)
 }
 
+// Fix the first index of the increasing prefix. The remaining index varies
+// over its suffix, with one additional rank required for each index crossed.
+predicate separated_from(ranks : FixedArray[Int], large : Int, a : Int) {
+  ∀ j : Int, a <= j && j < large → ranks[a]+j-a <= ranks[j]
+}
+
+lemma suffix_gaps(ranks : FixedArray[Int], large : Int, a : Int) where {
+  proof_require: @geometry.increasing(ranks,large),
+  proof_require: 0 <= a,
+  proof_require: a < large,
+  proof_ensure: separated_from(ranks,large,a),
+} {
+  proof_assert ∀ j : Int, a <= j && j < large → 0 <= a && a <= j && j < large
+  proof_assert ∀ j : Int, a <= j && j < large → ranks[a]+j-a <= ranks[j]
+}
+
 lemma ranks_separate(ranks : FixedArray[Int], large : Int, a : Int, b : Int) where {
   proof_require: @geometry.increasing(ranks,large),
   proof_require: 0 <= a,
@@ -13,7 +29,11 @@ lemma ranks_separate(ranks : FixedArray[Int], large : Int, a : Int, b : Int) whe
   proof_require: b < large,
   proof_ensure: ranks[a] < ranks[b],
 } {
+  suffix_gaps(ranks,large,a)
+  proof_assert a <= b && b < large
   proof_assert ranks[a]+b-a <= ranks[b]
+  proof_assert 1 <= b-a
+  proof_assert ranks[a]+1 <= ranks[a]+b-a
 }
 
 lemma start_sweep(ds : FixedArray[Int], last : Int, ranks : FixedArray[Int], large : Int) where {
@@ -35,6 +55,8 @@ lemma skip_occupied(ranks : FixedArray[Int], large : Int, used : Int, next : Int
   proof_ensure: swept(ranks,large,used+1,next,i+1),
 } {
   proof_assert ∀ j : Int, used < j && j < large → ranks[used] < ranks[j]
+  proof_assert ∀ j : Int, 0 <= j && j < used → ranks[j] <= i
+  proof_assert ∀ j : Int, used+1 <= j && j < large → i+1 < ranks[j]
 }
 
 // Keep the quantified witnesses together when applying the room bound in the sweep.
@@ -59,6 +81,10 @@ lemma free_rank_has_room(ranks : FixedArray[Int], ds : FixedArray[Int], last : I
     proof_assert ranks[used] + (large-1) - used <= ranks[large-1]
     proof_assert ranks[large-1] <= ds.length()
     proof_assert i+1 < ranks[used]
+    proof_assert i+1+(large-1)-used < ranks[used]+(large-1)-used
+    proof_assert i+1+(large-1)-used == large+i-used
+  } else {
+    proof_assert used == large && large+i-used == i
   }
 }
 

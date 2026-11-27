@@ -27,6 +27,9 @@ pub lemma exhibit_failed_job(h : Int, m : Int, large : Int, den : Int, w : Int, 
   proof_assert !(∀ i : Int, 0 <= i && i < m → @capacity.job_placed(h,m,large,den,w,rank,gap,ep,i))
   proof_assert ∃ i : Int, bad_job(h,m,large,den,w,rank,gap,ep,i)
   proof_assert !empty_selection(i => bad_job(h,m,large,den,w,rank,gap,ep,i))
+  // Why3 Set.pick belongs to the set just shown to be nonempty.
+  proof_assert bad_job(h,m,large,den,w,rank,gap,ep,pick_index(i => bad_job(h,m,large,den,w,rank,gap,ep,i)))
+  proof_assert failed_job(h,m,large,den,w,rank,gap,ep) == pick_index(i => bad_job(h,m,large,den,w,rank,gap,ep,i))
 }
 
 
