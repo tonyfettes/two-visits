@@ -5,16 +5,14 @@ fn main {
   ])
   let args = cmd.parse().values.get("deadlines").unwrap_or([])
   let ds = FixedArray::makei(args.length(), i => parse_deadline(args[i]))
-  match @visits.Instance::from_deadlines(ds) {
-    Ok(instance) => {
-      let word = @visits.schedule(instance)
-      if !instance.accepts(word) {
-        fail("Constructed calendar is invalid")
-      }
-      println(@json.Json(word).stringify())
-    }
-    Err(reason) => fail(Repr(reason).to_string())
+  let instance = @visits.Instance::from_deadlines(ds) catch {
+    InvalidInstance(reason) => fail(Repr(reason).to_string())
   }
+  let word = @visits.schedule(instance)
+  if !instance.accepts(word) {
+    fail("Constructed calendar is invalid")
+  }
+  println(@json.Json(word).stringify())
 }
 
 ///|

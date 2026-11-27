@@ -32,7 +32,7 @@ The library offers three entry points. [Public interface](pkg.generated.mbti)
 
 | Entry point | Result |
 | --- | --- |
-| `Instance::from_deadlines(deadlines)` | Checks the task count, positivity, and exact density. Returns a validated instance or the reason for rejection. |
+| `Instance::from_deadlines(deadlines)` | Checks the task count, positivity, and exact density. Returns an instance on success and raises `InvalidInstance(reason)` on rejection. |
 | `schedule(instance)` | Returns the calendar directly. `instance.accepts(calendar)` can check a proposed calendar independently. |
 | `schedule_with_cost(deadlines)` | Runs the same validator and constructor with a shared counter. Returns `Scheduled(calendar, operations)` or `Failed(reason, operations)`. |
 
@@ -61,7 +61,7 @@ export WHY3LIB="$toolchain/lib/why3"
 moon prove --why3-config why3.conf -j 2
 ```
 
-The executable contracts and loop invariants live in `.mbt` files. Their mathematical definitions and lemmas live in `.mbtp` files. The checked-in Why3 configuration selects the solvers and the order of proof transformations. The top-level contract connects a raw deadline array to either a legal calendar or a specific validation error. The arithmetic package proves the custom natural-number operations against their mathematical values, including the division used to place heavy-run jobs. [Top-level contract](schedule.mbt) · [Raw-input specification](schedule.mbtp) · [Arithmetic specification](natural/natural.mbtp) · [Solver configuration](why3.conf)
+The executable contracts and loop invariants live in `.mbt` files. Their mathematical definitions and lemmas live in `.mbtp` files. The checked-in Why3 configuration selects the solvers and the order of proof transformations. The contract on `schedule_with_cost` connects a raw deadline array to either a legal calendar or a specific validation error. The constructor uses the same verified validator and wraps its rejection reason in a typed error at the call boundary. The arithmetic package proves the custom natural-number operations against their mathematical values, including the division used to place heavy-run jobs. [Top-level contract](schedule.mbt) · [Raw-input specification](schedule.mbtp) · [Arithmetic specification](natural/natural.mbtp) · [Solver configuration](why3.conf)
 
 ### What the operation bound measures
 

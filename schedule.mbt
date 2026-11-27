@@ -7,6 +7,12 @@ pub(all) enum InstanceError {
 }
 
 ///|
+/// Carries the rejection reason from the verified deadline validator.
+pub(all) suberror InvalidInstance {
+  InvalidInstance(InstanceError)
+}
+
+///|
 struct Instance {
   scale : @natural.Nat
   deadlines : FixedArray[Int32]
@@ -16,11 +22,11 @@ struct Instance {
 /// Validate the original deadlines before clipping them to the calendar horizon.
 pub fn Instance::from_deadlines(
   deadlines : FixedArray[@natural.Nat],
-) -> Result[Instance, InstanceError] {
+) -> Instance raise InvalidInstance {
   let m = @ops.new_meter()
   match validate_deadlines(deadlines, m, m[0]) {
-    Accepted(instance) => Ok(instance)
-    Rejected(reason) => Err(reason)
+    Accepted(instance) => instance
+    Rejected(reason) => raise InvalidInstance(reason)
   }
 }
 

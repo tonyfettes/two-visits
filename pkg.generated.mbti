@@ -12,11 +12,14 @@ pub fn schedule(Instance) -> FixedArray[Int32]
 pub fn schedule_with_cost(FixedArray[@natural.Nat]) -> ScheduleRun
 
 // Errors
+pub(all) suberror InvalidInstance {
+  InvalidInstance(InstanceError)
+}
 
 // Types and methods
 type Instance
 pub fn Instance::accepts(Self, FixedArray[Int32]) -> Bool
-pub fn Instance::from_deadlines(FixedArray[@natural.Nat]) -> Result[Self, InstanceError]
+pub fn Instance::from_deadlines(FixedArray[@natural.Nat]) -> Self raise InvalidInstance
 
 #derive(@debug.Debug)
 pub(all) enum InstanceError {
