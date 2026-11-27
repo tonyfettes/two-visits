@@ -56,7 +56,13 @@ lemma skip_occupied(ranks : FixedArray[Int], large : Int, used : Int, next : Int
 } {
   proof_assert ∀ j : Int, used < j && j < large → ranks[used] < ranks[j]
   proof_assert ∀ j : Int, 0 <= j && j < used → ranks[j] <= i
+  // The consumed prefix gains the single job at day i+1. The small-job
+  // prefix keeps every rank it already held by day i.
+  proof_assert ∀ j : Int, 0 <= j && j < used+1 → (j < used || j == used)
+  proof_assert ∀ j : Int, 0 <= j && j < used+1 → ranks[j] <= i+1
   proof_assert ∀ j : Int, used+1 <= j && j < large → i+1 < ranks[j]
+  proof_assert ∀ j : Int, large <= j && j < next → ranks[j] <= i
+  proof_assert ∀ j : Int, large <= j && j < next → ranks[j] <= i+1
 }
 
 // Keep the quantified witnesses together when applying the room bound in the sweep.

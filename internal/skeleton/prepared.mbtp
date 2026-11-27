@@ -212,6 +212,7 @@ lemma complete_layout(keys : FixedArray[Int], jobs : FixedArray[Int], rows : Fix
   proof_assert same_reservations(sk,rows,row_jobs)
   proof_assert @edf.valid_rows(keys,sk,rows)
   proof_assert reserved_before(rows,sk.length()) == rows.length()
+  free_count(keys,jobs,rows,row_jobs,sk,sk.length())
   proof_assert @edf.free_before(sk,sk.length()) + reserved_before(rows,sk.length()) == reserved_horizon(rows,sk.length())
   proof_assert reserved_horizon(rows,sk.length()) == 2*rows.length()
   proof_assert @edf.free_before(sk,sk.length()) == rows.length()
