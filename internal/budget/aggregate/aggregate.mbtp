@@ -1,0 +1,131 @@
+predicate split(p : (Int) -> Bool, lo : Int, hi : Int) {
+  @model.count_in_block(p,0,hi) == @model.count_in_block(p,0,lo)+@model.count_in_block(p,lo,hi)
+}
+
+lemma split_count(p : (Int) -> Bool, lo : Int, hi : Int) where {
+  proof_require: 0 <= lo,
+  proof_require: lo <= hi,
+  proof_ensure: split(p,lo,hi),
+} {}
+
+// A paid interval adds its weight and its single rounding allowance to
+// the previous prefix. Include the new total as an explicit parameter so
+// substitution happens on integers before expanding the count predicates.
+predicate can_append(left : Int, right : Int, total : Int, w0 : Int, w1 : Int, dw : Int,
+                     s0 : Int, s1 : Int, den : Int, u : Int) {
+  total == left+right && dw == w1-w0 &&
+    left*den <= w0*u+s0 && right*den <= dw*u+s1-s0 → total*den <= w1*u+s1
+}
+
+lemma combine(left : Int, right : Int, total : Int, w0 : Int, w1 : Int, dw : Int,
+              s0 : Int, s1 : Int, den : Int, u : Int) where {
+  proof_ensure: can_append(left,right,total,w0,w1,dw,s0,s1,den,u),
+} {}
+
+predicate finished(due : Int, w : Int, slack : Int, den : Int, u : Int) { w <= den && slack < den && due*den <= w*u+slack → due <= u }
+
+lemma final_charge(due : Int, w : Int, slack : Int, den : Int, u : Int) where {
+  proof_require: 0 < den,
+  proof_require: 0 <= u,
+  proof_require: w <= den,
+  proof_require: slack < den,
+  proof_require: due*den <= w*u+slack,
+  proof_ensure: finished(due,w,slack,den,u),
+} {
+  proof_assert w*u <= den*u
+  if u < due { proof_assert (u+1)*den <= due*den }
+}
+
+lemma advance_rows(rows : FixedArray[Int], lo : Int, hi : Int) where {
+  proof_require: lo < hi,
+  proof_require: @runs.consecutive_rows(rows,lo,hi),
+  proof_require: rows[hi]-rows[hi-1] == 1,
+  proof_ensure: @runs.consecutive_rows(rows,lo,hi+1),
+} {
+  proof_assert rows[hi-1] == rows[lo]+hi-1-lo
+  proof_assert rows[hi] == rows[lo]+hi-lo
+}
+
+lemma append_run(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int],
+                 order : FixedArray[Int], den : Int, start : Int, stop : Int, lo : Int, hi : Int, u : Int) where {
+  proof_require: 0 <= lo,
+  proof_require: lo <= hi,
+  proof_require: @model.paid_prefix(keys,row_jobs,rows,order,den,start,stop,lo,u),
+  proof_require: @model.bounded_run(keys,row_jobs,rows,order,den,start,stop,lo,hi,u),
+  proof_ensure: @model.paid_prefix(keys,row_jobs,rows,order,den,start,stop,hi,u),
+ } {
+  proof_assert split(i => rows[i] <= u,lo,hi)
+  proof_assert split(i => rows[i]+keys[row_jobs[i]] <= u,lo,hi)
+  proof_assert @model.prefix_demand(keys,row_jobs,rows,0,hi,u) == @model.prefix_demand(keys,row_jobs,rows,0,lo,u)+@model.prefix_demand(keys,row_jobs,rows,lo,hi,u)
+  proof_assert @model.block_weight(keys,order,den,lo,hi) == @eligibility.prefix_weight(keys,order,den,hi)-@eligibility.prefix_weight(keys,order,den,lo)
+  proof_assert can_append(@model.prefix_demand(keys,row_jobs,rows,0,lo,u),@model.prefix_demand(keys,row_jobs,rows,lo,hi,u),@model.prefix_demand(keys,row_jobs,rows,0,hi,u),
+    @eligibility.prefix_weight(keys,order,den,lo),@eligibility.prefix_weight(keys,order,den,hi),@model.block_weight(keys,order,den,lo,hi),
+    @model.slack_at(start,stop,lo,den),@model.slack_at(start,stop,hi,den),den,u)
+}
+
+fn remaining_rows(rows : FixedArray[Int], i : Int) -> Int { rows.length()-i }
+
+lemma aggregate_runs(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
+                     den : Int, start : Int, stop : Int, lo : Int, i : Int, u : Int) where {
+  proof_decrease: remaining_rows(rows,i),
+  proof_require: 0 <= lo,
+  proof_require: lo <= i,
+  proof_require: i < rows.length(),
+  proof_require: @runs.starts_run(rows,lo),
+  proof_require: @runs.consecutive_rows(rows,lo,i+1),
+  proof_require: 0 <= u,
+  proof_require: u < 2*rows.length(),
+  proof_require: @model.run_capacity(rows,keys,row_jobs,order,den,start,stop),
+  proof_require: @model.paid_prefix(keys,row_jobs,rows,order,den,start,stop,lo,u),
+  proof_ensure: @model.paid_prefix(keys,row_jobs,rows,order,den,start,stop,rows.length(),u),
+} {
+  if i+1 == rows.length() || rows[i+1]-rows[i] != 1 {
+    proof_assert @runs.maximal_run(rows,lo,i+1)
+    proof_assert @model.bounded_run(keys,row_jobs,rows,order,den,start,stop,lo,i+1,u)
+    append_run(keys,row_jobs,rows,order,den,start,stop,lo,i+1,u)
+    if i+1 < rows.length() {
+      aggregate_runs(keys,row_jobs,rows,order,den,start,stop,i+1,i+1,u)
+    } else {
+      proof_assert i+1 == rows.length()
+      proof_assert @model.paid_prefix(keys,row_jobs,rows,order,den,start,stop,i+1,u)
+    }
+  } else {
+    advance_rows(rows,lo,i+1)
+    proof_assert @runs.consecutive_rows(rows,lo,i+2)
+    aggregate_runs(keys,row_jobs,rows,order,den,start,stop,lo,i+1,u)
+  }
+}
+
+lemma capacity_at(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
+                  den : Int, start : Int, stop : Int, u : Int) where {
+  proof_require: 0 < den,
+  proof_require: 0 <= start,
+  proof_require: start <= stop,
+  proof_require: 0 <= u,
+  proof_require: u < 2*rows.length(),
+  proof_require: @eligibility.prefix_weight(keys,order,den,rows.length()) <= den,
+  proof_require: @model.run_capacity(rows,keys,row_jobs,order,den,start,stop),
+  proof_ensure: @model.prefix_demand(keys,row_jobs,rows,0,rows.length(),u) <= u,
+} {
+  proof_assert @model.prefix_demand(keys,row_jobs,rows,0,0,u) == 0
+  proof_assert @eligibility.prefix_weight(keys,order,den,0) == 0
+  proof_assert @model.slack_at(start,stop,0,den) == 0
+  proof_assert @model.paid_prefix(keys,row_jobs,rows,order,den,start,stop,0,u)
+  aggregate_runs(keys,row_jobs,rows,order,den,start,stop,0,0,u)
+  proof_assert @model.slack_at(start,stop,rows.length(),den) < den
+  proof_assert finished(@model.prefix_demand(keys,row_jobs,rows,0,rows.length(),u),
+    @eligibility.prefix_weight(keys,order,den,rows.length()),@model.slack_at(start,stop,rows.length(),den),den,u)
+}
+
+pub lemma capacity_for_edf(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
+                       den : Int, start : Int, stop : Int) where {
+  proof_require: 0 < den,
+  proof_require: 0 <= start,
+  proof_require: start <= stop,
+  proof_require: @eligibility.prefix_weight(keys,order,den,rows.length()) <= den,
+  proof_require: @model.run_capacity(rows,keys,row_jobs,order,den,start,stop),
+  proof_ensure: @model.enough_capacity(keys,row_jobs,rows),
+} {}
+
+
+pub predicate enough_capacity(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int]) { @model.enough_capacity(keys,row_jobs,rows) }

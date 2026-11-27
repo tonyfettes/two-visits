@@ -1,0 +1,8 @@
+import {
+  "tonyfettes/2-visits" @visits,
+  "moonbitlang/core/argparse",
+  "tonyfettes/2-visits/natural",
+  "moonbitlang/core/json",
+}
+
+pkgtype(kind: "executable")

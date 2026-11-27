@@ -1,0 +1,56 @@
+#proof_import("int.NumOf")
+pub fn count_in_block(p : (Int) -> Bool, lo : Int, hi : Int) -> Int = "numof"
+
+pub fn prefix_demand(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int],
+                 lo : Int, hi : Int, u : Int) -> Int { @demand.prefix_demand(keys,row_jobs,rows,lo,hi,u) }
+
+pub predicate enough_capacity(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int]) {
+  ∀ u : Int, 0 <= u && u < 2*rows.length() → prefix_demand(keys,row_jobs,rows,0,rows.length(),u) <= u
+}
+
+pub fn block_weight(keys : FixedArray[Int], order : FixedArray[Int], den : Int, lo : Int, hi : Int) -> Int {
+  @eligibility.interval_weight(keys,order,den,lo,hi)
+}
+
+// Round up only for the designated nonempty heavy interval.
+pub fn slack_at(start : Int, stop : Int, edge : Int, den : Int) -> Int {
+  if start < stop && stop <= edge { den-1 } else { 0 }
+}
+
+pub predicate bounded_run(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int],
+                      order : FixedArray[Int], den : Int, start : Int, stop : Int, lo : Int, hi : Int, u : Int) {
+  prefix_demand(keys,row_jobs,rows,lo,hi,u)*den <=
+    block_weight(keys,order,den,lo,hi)*u + slack_at(start,stop,hi,den) - slack_at(start,stop,lo,den)
+}
+
+pub predicate run_capacity(rows : FixedArray[Int], keys : FixedArray[Int], row_jobs : FixedArray[Int],
+                       order : FixedArray[Int], den : Int, start : Int, stop : Int) {
+  ∀ lo : Int, ∀ hi : Int, ∀ u : Int, @runs.maximal_run(rows,lo,hi) && 0 <= u && u < 2*rows.length() →
+    bounded_run(keys,row_jobs,rows,order,den,start,stop,lo,hi,u)
+}
+
+pub predicate paid_prefix(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int],
+                      order : FixedArray[Int], den : Int, start : Int, stop : Int, edge : Int, u : Int) {
+  prefix_demand(keys,row_jobs,rows,0,edge,u)*den <=
+    @eligibility.prefix_weight(keys,order,den,edge)*u + slack_at(start,stop,edge,den)
+}
+
+pub predicate heavy_paid_at(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int],
+                      order : FixedArray[Int], den : Int, start : Int, stop : Int, u : Int) {
+  prefix_demand(keys,row_jobs,rows,start,stop,u)*den < block_weight(keys,order,den,start,stop)*u + den
+}
+
+pub predicate heavy_share(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int],
+                      order : FixedArray[Int], den : Int, start : Int, stop : Int) {
+  ∀ u : Int, 0 <= u && u < 2*rows.length() →
+    heavy_paid_at(keys,row_jobs,rows,order,den,start,stop,u)
+}
+
+pub fn row_due_count(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], lo : Int, hi : Int, u : Int) -> Int { @demand.row_due_count(keys,row_jobs,rows,lo,hi,u) }
+
+pub fn row_date_count(rows : FixedArray[Int], lo : Int, hi : Int, u : Int) -> Int { @demand.row_date_count(rows,lo,hi,u) }
+
+pub predicate same_on_run(row_jobs : FixedArray[Int], order : FixedArray[Int], lo : Int, hi : Int) {
+  ∀ j : Int, lo <= j && j < hi → row_jobs[j] == order[j]
+}
+

@@ -1,0 +1,25 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tonyfettes/2-visits/internal/budget"
+
+// Values
+pub fn all_run_bounds(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn enough_capacity(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32]) -> Bool
+
+pub fn establish_funding(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn funded_layout(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Bool
+
+pub fn heavy_share(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Bool
+
+pub fn prefix_demand(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Int32
+
+pub fn run_capacity(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Bool
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,46 @@
+pub fn weight(ds : FixedArray[Int], k : Int, i : Int) -> Int {
+  @geometry.weight(ds, k, i)
+}
+
+pub fn weights(ds : FixedArray[Int], k : Int, n : Int) -> Int {
+  @geometry.weights(ds, k, n)
+}
+
+pub fn gap_sum(ds : FixedArray[Int], last : Int, n : Int) -> Int {
+  @geometry.gap_sum(ds, last, n)
+}
+
+pub fn gap_budget(ds : FixedArray[Int], last : Int, k : Int, n : Int) -> Int {
+  @geometry.gap_budget(ds, last, k, n)
+}
+
+pub predicate admissible(ds : FixedArray[Int], last : Int, k : Int) {
+  @geometry.admissible(ds, last, k)
+}
+
+pub fn endpoint(ds : FixedArray[Int], last : Int, k : Int, b : Int, i : Int) -> Int {
+  @geometry.endpoint(ds, last, k, b, i)
+}
+
+pub predicate large_positions(ds : FixedArray[Int], last : Int, ranks : FixedArray[Int],
+                             k : Int, w : Int, b : Int, n : Int) {
+  @geometry.large_positions(ds, last, ranks, k, w, b, n)
+}
+
+pub predicate remaining_small(ds : FixedArray[Int], last : Int, w : Int, b : Int, n : Int) {
+  @geometry.remaining_small(ds, last, w, b, n)
+}
+
+predicate measured(ds : FixedArray[Int], last : Int, k : Int, w : @natural.Nat, b : @natural.Nat) {
+  @natural.value(w) == @geometry.weights(ds,k,ds.length()) &&
+  @natural.value(b) == @geometry.gap_budget(ds,last,k,ds.length()) &&
+  @natural.value(b) == last * @natural.value(w) - ds.length()*k
+}
+
+pub predicate assignment_valid(ds : FixedArray[Int], last : Int, k : Int, a : Assignment) {
+  a.ranks.length() == ds.length() && 0 <= a.large && a.large <= ds.length() &&
+  @geometry.fits(ds, last, a.ranks, ds.length()) && @geometry.distinct(a.ranks, ds.length()) &&
+  measured(ds,last,k,a.weight,a.budget) &&
+  @geometry.large_positions(ds, last, a.ranks, k, @natural.value(a.weight), @natural.value(a.budget), a.large) &&
+  @geometry.remaining_small(ds, last, @natural.value(a.weight), @natural.value(a.budget), a.large)
+}

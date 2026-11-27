@@ -1,0 +1,48 @@
+// Match the j-th earliest free day to the j-th earliest cutoff.
+predicate sorted_days(a : FixedArray[Int]) {
+  ∀ i : Int, ∀ j : Int, 0 <= i && i <= j && j < a.length() → a[i] <= a[j]
+}
+
+fn count_due(a : FixedArray[Int], u : Int) -> Int {
+  count_if(i => a[i] <= u, 0, a.length())
+}
+
+predicate prefix_capacity(free : FixedArray[Int], cuts : FixedArray[Int]) {
+  ∀ u : Int, count_due(cuts, u) <= count_due(free, u)
+}
+
+lemma enough_due(a : FixedArray[Int], j : Int, u : Int) where {
+  proof_require: sorted_days(a),
+  proof_require: 0 <= j,
+  proof_require: j < a.length(),
+  proof_require: a[j] <= u,
+  proof_ensure: j < count_due(a, u),
+} {
+  proof_assert ∀ i : Int, 0 <= i && i < j + 1 → a[i] <= u
+  proof_assert count_if(i => a[i] <= u, 0, j + 1) == j + 1
+}
+
+lemma too_few_free(a : FixedArray[Int], j : Int, u : Int) where {
+  proof_require: sorted_days(a),
+  proof_require: 0 <= j,
+  proof_require: j < a.length(),
+  proof_require: u < a[j],
+  proof_ensure: count_due(a, u) <= j,
+} {
+  proof_assert ∀ i : Int, j <= i && i < a.length() → u < a[i]
+  proof_assert count_if(i => a[i] <= u, j, a.length()) == 0
+  proof_assert count_due(a, u) == count_if(i => a[i] <= u, 0, j)
+}
+
+lemma match_by_rank(free : FixedArray[Int], cuts : FixedArray[Int], j : Int) where {
+  proof_require: sorted_days(free),
+  proof_require: sorted_days(cuts),
+  proof_require: free.length() == cuts.length(),
+  proof_require: 0 <= j,
+  proof_require: j < cuts.length(),
+  proof_require: prefix_capacity(free, cuts),
+  proof_ensure: free[j] <= cuts[j],
+} {
+  enough_due(cuts, j, cuts[j])
+  if cuts[j] < free[j] { too_few_free(free, j, cuts[j]) }
+}

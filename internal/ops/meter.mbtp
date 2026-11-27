@@ -1,0 +1,2 @@
+// The mathematical interpretation never truncates a counter to a machine word.
+pub fn spent(m : Meter) -> Int { @natural.value(m[0]) }

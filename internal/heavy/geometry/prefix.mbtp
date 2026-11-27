@@ -1,0 +1,277 @@
+pub lemma sum_steps(ds : FixedArray[Int], last : Int, k : Int, i : Int) where {
+  proof_require: 0 <= i,
+  proof_ensure: weights(ds,k,i+1) == weights(ds,k,i) + weight(ds,k,i),
+  proof_ensure: gap_sum(ds,last,i+1) == gap_sum(ds,last,i) + (last - ds[i]),
+} {}
+
+pub lemma positive_weight(ds : FixedArray[Int], last : Int, k : Int, i : Int) where {
+  proof_require: admissible(ds,last,k),
+  proof_require: 0 <= i,
+  proof_require: i < ds.length(),
+  proof_ensure: 0 < weight(ds,k,i),
+  proof_ensure: 0 < ds[i],
+  proof_ensure: k == ds[i] * weight(ds,k,i),
+} {}
+
+lemma budget_step(ds : FixedArray[Int], last : Int, k : Int, i : Int) where {
+  proof_require: admissible(ds,last,k),
+  proof_require: 0 <= i,
+  proof_require: i < ds.length(),
+  proof_ensure: gap_budget(ds,last,k,i+1) == gap_budget(ds,last,k,i) + (last-ds[i]) * weight(ds,k,i),
+} {
+  sum_steps(ds,last,k,i)
+  positive_weight(ds,last,k,i)
+  proof_assert (last-ds[i])*weight(ds,k,i) == last*weight(ds,k,i)-k
+  proof_assert last*weights(ds,k,i+1) == last*weights(ds,k,i)+last*weight(ds,k,i)
+}
+
+pub lemma exact_weight(k : Int, d : Int, q : Int) where {
+  proof_require: 0 < d,
+  proof_require: k == (k / d) * d,
+  proof_require: (q-1)*d < k,
+  proof_require: k <= q*d,
+  proof_ensure: q == k/d,
+} {}
+
+lemma bounded_term(d : Int, w : Int, e : Int, g : Int) where {
+  proof_require: 0 <= w,
+  proof_require: 0 <= g,
+  proof_require: d <= e,
+  proof_ensure: (d*w)*g <= (g*w)*e,
+} {
+  proof_assert 0 <= g*w
+  proof_assert (g*w)*d <= (g*w)*e
+}
+
+pub lemma nonnegative_gaps(ds : FixedArray[Int], last : Int, k : Int, i : Int) where {
+  proof_decrease: i,
+  proof_require: admissible(ds,last,k),
+  proof_require: 0 <= i,
+  proof_require: i <= ds.length(),
+  proof_ensure: 0 <= gap_sum(ds,last,i),
+  proof_ensure: 0 <= gap_budget(ds,last,k,i),
+  proof_ensure: 0 <= weights(ds,k,i),
+} {
+  if i > 0 {
+    nonnegative_gaps(ds,last,k,i-1)
+    sum_steps(ds,last,k,i-1)
+    budget_step(ds,last,k,i-1)
+    positive_weight(ds,last,k,i-1)
+    proof_assert 0 <= (last-ds[i-1])*weight(ds,k,i-1)
+  }
+}
+
+// Induction on the last job of the prefix. Its own gap is paid exactly;
+// all preceding gaps were already affordable at the preceding deadline.
+lemma covered_prefix(ds : FixedArray[Int], last : Int, k : Int, i : Int) where {
+  proof_decrease: i,
+  proof_require: admissible(ds,last,k),
+  proof_require: 0 <= i,
+  proof_require: i < ds.length(),
+  proof_ensure: k*gap_sum(ds,last,i+1) <= ds[i]*gap_budget(ds,last,k,i+1),
+} {
+  positive_weight(ds,last,k,i)
+  sum_steps(ds,last,k,i)
+  budget_step(ds,last,k,i)
+  nonnegative_gaps(ds,last,k,i)
+  if i > 0 {
+    covered_prefix(ds,last,k,i-1)
+    proof_assert ds[i-1] <= ds[i]
+    proof_assert ds[i-1]*gap_budget(ds,last,k,i) <= ds[i]*gap_budget(ds,last,k,i)
+  } else {
+    proof_assert gap_sum(ds,last,i) == 0
+    proof_assert gap_budget(ds,last,k,i) == 0
+  }
+  proof_assert k*gap_sum(ds,last,i) <= ds[i]*gap_budget(ds,last,k,i)
+  proof_assert k*(last-ds[i]) == ds[i]*((last-ds[i])*weight(ds,k,i))
+  proof_assert k*gap_sum(ds,last,i+1) == k*gap_sum(ds,last,i) + k*(last-ds[i])
+  proof_assert ds[i]*gap_budget(ds,last,k,i+1) == ds[i]*gap_budget(ds,last,k,i) + ds[i]*((last-ds[i])*weight(ds,k,i))
+}
+
+lemma budgets_grow(ds : FixedArray[Int], last : Int, k : Int, lo : Int, hi : Int) where {
+  proof_decrease: hi,
+  proof_require: admissible(ds,last,k),
+  proof_require: 0 <= lo,
+  proof_require: lo <= hi,
+  proof_require: hi <= ds.length(),
+  proof_ensure: gap_budget(ds,last,k,lo) <= gap_budget(ds,last,k,hi),
+} {
+  if lo < hi {
+    budgets_grow(ds,last,k,lo,hi-1)
+    budget_step(ds,last,k,hi-1)
+    positive_weight(ds,last,k,hi-1)
+    proof_assert 0 <= (last-ds[hi-1])*weight(ds,k,hi-1)
+  }
+}
+
+lemma budget_covers_job(ds : FixedArray[Int], last : Int, k : Int, j : Int) where {
+  proof_require: admissible(ds,last,k),
+  proof_require: 0 <= j,
+  proof_require: j < ds.length(),
+  proof_ensure: k * gap_sum(ds,last,j+1) <= ds[j] * gap_budget(ds,last,k,ds.length()),
+} {
+  covered_prefix(ds,last,k,j)
+  budgets_grow(ds,last,k,j+1,ds.length())
+  positive_weight(ds,last,k,j)
+  proof_assert ds[j]*gap_budget(ds,last,k,j+1) <= ds[j]*gap_budget(ds,last,k,ds.length())
+}
+
+pub lemma ceil_value(p : Int, b : Int, e : Int) where {
+  proof_require: 0 <= p,
+  proof_require: 0 < b,
+  proof_require: (e-1)*b < p,
+  proof_require: p <= e*b,
+  proof_ensure: e == (p+b-1)/b,
+} {
+  proof_assert e*b <= p+b-1
+  proof_assert p+b-1 < (e+1)*b
+}
+
+lemma ceil_bounds(p : Int, b : Int) where {
+  proof_require: 0 <= p,
+  proof_require: 0 < b,
+  proof_ensure: (((p+b-1)/b)-1)*b < p,
+  proof_ensure: p <= ((p+b-1)/b)*b,
+} {}
+
+lemma strict_advance(p : Int, step : Int, b : Int) where {
+  proof_require: 0 <= p,
+  proof_require: 0 < b,
+  proof_require: b < step,
+  proof_ensure: (p+b-1)/b < (p+step+b-1)/b,
+} {
+  ceil_bounds(p,b)
+  ceil_bounds(p+step,b)
+  proof_assert ((p+b-1)/b)*b < p+step
+}
+
+lemma upper_ceil(d : Int, p : Int, b : Int) where {
+  proof_require: 0 <= p,
+  proof_require: 0 < b,
+  proof_require: p <= d*b,
+  proof_ensure: (p+b-1)/b <= d,
+  proof_ensure: 0 <= (p+b-1)/b,
+} {
+  ceil_bounds(p,b)
+  proof_assert (((p+b-1)/b)-1)*b < d*b
+}
+
+pub lemma active_gap(ds : FixedArray[Int], last : Int, k : Int, i : Int, w : Int, b : Int) where {
+  proof_require: admissible(ds,last,k),
+  proof_require: 0 <= i,
+  proof_require: i < ds.length(),
+  proof_require: w == weights(ds,k,ds.length()),
+  proof_require: b == gap_budget(ds,last,k,ds.length()),
+  proof_require: (last-ds[i])*w > b,
+  proof_ensure: 0 < b,
+  proof_ensure: b < (last-ds[i])*k,
+  proof_ensure: 0 <= endpoint(ds,last,k,b,i),
+  proof_ensure: endpoint(ds,last,k,b,i) <= ds[i],
+} {
+  nonnegative_gaps(ds,last,k,ds.length())
+  nonnegative_gaps(ds,last,k,i)
+  positive_weight(ds,last,k,i)
+  sum_steps(ds,last,k,i)
+  budget_covers_job(ds,last,k,i)
+  proof_assert b >= 0
+  proof_assert 0 <= last-ds[i]
+  if last == ds[i] {
+    proof_assert (last-ds[i])*w == 0
+  }
+  proof_assert 0 < last-ds[i]
+  proof_assert 0 < k * gap_sum(ds,last,i+1)
+  proof_assert 0 < b
+  proof_assert w <= k
+  proof_assert 0 <= k-w
+  bounded_term(w,1,k,last-ds[i])
+  proof_assert (last-ds[i])*w <= (last-ds[i])*k
+  proof_assert k*gap_sum(ds,last,i+1) <= ds[i]*b
+  proof_assert 0 <= k*gap_sum(ds,last,i+1)
+  proof_assert (k*gap_sum(ds,last,i+1)+b-1)/b <= ds[i]
+  proof_assert 0 <= (k*gap_sum(ds,last,i+1)+b-1)/b
+}
+
+lemma advanced_endpoint(ds : FixedArray[Int], last : Int, k : Int, i : Int, w : Int, b : Int) where {
+  proof_require: admissible(ds,last,k),
+  proof_require: 0 < i,
+  proof_require: i < ds.length(),
+  proof_require: w == weights(ds,k,ds.length()),
+  proof_require: b == gap_budget(ds,last,k,ds.length()),
+  proof_require: (last-ds[i])*w > b,
+  proof_ensure: endpoint(ds,last,k,b,i-1) < endpoint(ds,last,k,b,i),
+} {
+  active_gap(ds,last,k,i,w,b)
+  nonnegative_gaps(ds,last,k,i)
+  sum_steps(ds,last,k,i)
+  proof_assert k*gap_sum(ds,last,i+1) == k*gap_sum(ds,last,i) + (last-ds[i])*k
+  proof_assert 0 <= k*gap_sum(ds,last,i)
+  proof_assert (k*gap_sum(ds,last,i)+b-1)/b < (k*gap_sum(ds,last,i)+(last-ds[i])*k+b-1)/b
+}
+
+pub lemma small_suffix(ds : FixedArray[Int], last : Int, k : Int, i : Int, w : Int, b : Int) where {
+  proof_require: admissible(ds,last,k),
+  proof_require: 0 <= i,
+  proof_require: i < ds.length(),
+  proof_require: 0 <= w,
+  proof_require: (last-ds[i])*w <= b,
+  proof_ensure: remaining_small(ds,last,w,b,i),
+} {
+  proof_assert ∀ j : Int, i <= j && j < ds.length() → (last-ds[j])*w <= (last-ds[i])*w
+}
+
+lemma desired_advance(ds : FixedArray[Int], last : Int, k : Int, i : Int, w : Int, b : Int) where {
+  proof_require: classified(ds,last,k,w,b),
+  proof_require: 0 < i,
+  proof_require: i < ds.length(),
+  proof_require: large_at(ds,last,w,b,i),
+  proof_ensure: desired_rank(ds,last,k,b,i-1) < desired_rank(ds,last,k,b,i),
+} {
+  advanced_endpoint(ds,last,k,i,w,b)
+}
+
+predicate below_next(ranks : FixedArray[Int], i : Int) {
+  ∀ j : Int, 0 <= j && j < i → ranks[j]+i-j <= ranks[i]
+}
+
+lemma increasing_next(ranks : FixedArray[Int], i : Int) where {
+  proof_require: increasing(ranks,i),
+  proof_require: below_next(ranks,i),
+  proof_ensure: increasing(ranks,i+1),
+} {}
+
+lemma assigned_next(ds : FixedArray[Int], last : Int, ranks : FixedArray[Int], k : Int, w : Int, b : Int, i : Int) where {
+  proof_require: large_positions(ds,last,ranks,k,w,b,i),
+  proof_require: large_at(ds,last,w,b,i),
+  proof_require: ranks[i] == desired_rank(ds,last,k,b,i),
+  proof_ensure: large_positions(ds,last,ranks,k,w,b,i+1),
+} {}
+
+pub lemma allowed_if_large(ds : FixedArray[Int], last : Int, k : Int, i : Int, w : Int, b : Int) where {
+  proof_require: classified(ds,last,k,w,b),
+  proof_require: 0 <= i,
+  proof_require: i < ds.length(),
+  proof_require: large_at(ds,last,w,b,i),
+  proof_ensure: step_allowed(ds,last,k,w,b,i),
+} {
+  active_gap(ds,last,k,i,w,b)
+  if i > 0 { desired_advance(ds,last,k,i,w,b) }
+}
+
+pub lemma extend_placed(ds : FixedArray[Int], last : Int, k : Int, w : Int, b : Int,
+                    ranks : FixedArray[Int], i : Int) where {
+  proof_require: 0 <= i,
+  proof_require: i < ds.length(),
+  proof_require: ds.length() == ranks.length(),
+  proof_require: placed(ds,last,k,w,b,ranks,i),
+  proof_require: step_allowed(ds,last,k,w,b,i),
+  proof_require: ranks[i] == desired_rank(ds,last,k,b,i),
+  proof_require: 1 <= ranks[i],
+  proof_require: ranks[i] <= ds.length(),
+  proof_require: last-ds.length()+ranks[i] <= ds[i],
+  proof_ensure: placed(ds,last,k,w,b,ranks,i+1),
+} {
+  if i > 0 { proof_assert ranks[i-1] < ranks[i] }
+  proof_assert below_next(ranks,i)
+  increasing_next(ranks,i)
+  assigned_next(ds,last,ranks,k,w,b,i)
+}

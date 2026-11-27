@@ -1,0 +1,74 @@
+pub fn assigned_rank(ranks : FixedArray[Int], i : Int) -> Int { ranks[i] }
+
+fn is_due(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], lo : Int, u : Int, r : Int) -> Bool {
+  @demand.row_due(keys,row_jobs,rows,u,lo+r-1)
+}
+
+fn ranked_due(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], lo : Int, u : Int, ranks : FixedArray[Int], i : Int) -> Bool {
+  is_due(keys,row_jobs,rows,lo,u,assigned_rank(ranks,i))
+}
+
+pub fn job_due(ds : FixedArray[Int], h : Int, ranks : FixedArray[Int], u : Int, i : Int) -> Bool {
+  h+ranks[i]+ds[i] <= u
+}
+
+pub fn count_jobs(ds : FixedArray[Int], h : Int, ranks : FixedArray[Int], u : Int, n : Int) -> Int {
+  @capacity.concrete_due_count(ds,h+ds.length(),ranks,u,n)
+}
+
+fn count_marked(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], lo : Int, u : Int, ranks : FixedArray[Int], n : Int) -> Int {
+  @tally.count_if(i => ranked_due(keys,row_jobs,rows,lo,u,ranks,i),0,n)
+}
+
+pub predicate consistent(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], ds : FixedArray[Int], ranks : FixedArray[Int], lo : Int, h : Int, n : Int) {
+  ∀ i : Int, 0 <= i && i < n → rows[lo+ranks[i]-1] == h+ranks[i] && keys[row_jobs[lo+ranks[i]-1]] == ds[i]
+}
+
+lemma observe(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], ds : FixedArray[Int], ranks : FixedArray[Int], lo : Int, h : Int, u : Int, n : Int, i : Int) where {
+  proof_require: consistent(keys,row_jobs,rows,ds,ranks,lo,h,n),
+  proof_require: 0 <= i,
+  proof_require: i < n,
+  proof_ensure: ranked_due(keys,row_jobs,rows,lo,u,ranks,i) == job_due(ds,h,ranks,u,i),
+} {}
+
+lemma counts_agree(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], ds : FixedArray[Int], ranks : FixedArray[Int], lo : Int, h : Int, u : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: 0 <= n,
+  proof_require: consistent(keys,row_jobs,rows,ds,ranks,lo,h,n),
+  proof_ensure: count_marked(keys,row_jobs,rows,lo,u,ranks,n) == count_jobs(ds,h,ranks,u,n),
+} {
+  if n > 0 {
+    counts_agree(keys,row_jobs,rows,ds,ranks,lo,h,u,n-1)
+    observe(keys,row_jobs,rows,ds,ranks,lo,h,u,n,n-1)
+    @capacity.step_concrete_due(ds,h+ds.length(),ranks,u,n)
+    if job_due(ds,h,ranks,u,n-1) {
+      proof_assert count_jobs(ds,h,ranks,u,n) == count_jobs(ds,h,ranks,u,n-1)+1
+      proof_assert count_marked(keys,row_jobs,rows,lo,u,ranks,n) == count_marked(keys,row_jobs,rows,lo,u,ranks,n-1)+1
+    } else {
+      proof_assert count_jobs(ds,h,ranks,u,n) == count_jobs(ds,h,ranks,u,n-1)
+      proof_assert count_marked(keys,row_jobs,rows,lo,u,ranks,n) == count_marked(keys,row_jobs,rows,lo,u,ranks,n-1)
+    }
+  }
+}
+
+fn count_rows(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], lo : Int, u : Int, n : Int) -> Int {
+  @tally.count_if(r => is_due(keys,row_jobs,rows,lo,u,r),1,1+n)
+}
+
+lemma count_from_one(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], lo : Int, u : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: 0 <= n,
+  proof_ensure: count_rows(keys,row_jobs,rows,lo,u,n) == @demand.row_due_count(keys,row_jobs,rows,lo,lo+n,u),
+} {
+  if n > 0 {
+    count_from_one(keys,row_jobs,rows,lo,u,n-1)
+    proof_assert is_due(keys,row_jobs,rows,lo,u,n) == @demand.row_due(keys,row_jobs,rows,u,lo+n-1)
+    if is_due(keys,row_jobs,rows,lo,u,n) {
+      proof_assert count_rows(keys,row_jobs,rows,lo,u,n) == count_rows(keys,row_jobs,rows,lo,u,n-1)+1
+      proof_assert @demand.row_due_count(keys,row_jobs,rows,lo,lo+n,u) == @demand.row_due_count(keys,row_jobs,rows,lo,lo+n-1,u)+1
+    } else {
+      proof_assert count_rows(keys,row_jobs,rows,lo,u,n) == count_rows(keys,row_jobs,rows,lo,u,n-1)
+      proof_assert @demand.row_due_count(keys,row_jobs,rows,lo,lo+n,u) == @demand.row_due_count(keys,row_jobs,rows,lo,lo+n-1,u)
+    }
+  }
+}

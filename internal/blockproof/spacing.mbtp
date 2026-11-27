@@ -1,0 +1,183 @@
+predicate spaced_jobs(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int, j : Int) {
+  @capacity.apart_at(endpoint_function(ds,last,den,a),gap_function(ds,last),i,j)
+}
+
+lemma scaled_width(a : @heavy.Assignment, den : Int, gap : Int) where {
+  proof_require: block_budget(a) <= block_width(a,den)*den,
+  proof_require: 0 <= gap,
+  proof_ensure: block_budget(a)*gap <= (block_width(a,den)*den)*gap,
+} {}
+
+fn scaled_prefix(ds : FixedArray[Int], last : Int, den : Int, i : Int) -> Int { den*@heavy.gap_sum(ds,last,i+1) }
+fn round_numerator(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) -> Int {
+  scaled_prefix(ds,last,den,i)+block_budget(a)-1
+}
+lemma rounded_endpoint_bounds(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) where {
+  proof_require: 0 < block_budget(a),
+  proof_require: 0 <= scaled_prefix(ds,last,den,i),
+  proof_ensure: (raw_endpoint(ds,last,den,a,i)-1)*block_budget(a) < scaled_prefix(ds,last,den,i),
+  proof_ensure: scaled_prefix(ds,last,den,i) <= raw_endpoint(ds,last,den,a,i)*block_budget(a),
+} {
+  proof_assert 0 <= round_numerator(ds,last,den,a,i)
+  proof_assert raw_endpoint(ds,last,den,a,i) == round_numerator(ds,last,den,a,i)/block_budget(a)
+  proof_assert 0 <= round_numerator(ds,last,den,a,i)%block_budget(a)
+  proof_assert round_numerator(ds,last,den,a,i)%block_budget(a) <= block_budget(a)-1
+  proof_assert raw_endpoint(ds,last,den,a,i)*block_budget(a) + round_numerator(ds,last,den,a,i)%block_budget(a) == round_numerator(ds,last,den,a,i)
+  proof_assert raw_endpoint(ds,last,den,a,i)*block_budget(a) <= round_numerator(ds,last,den,a,i)
+  proof_assert (raw_endpoint(ds,last,den,a,i)-1)*block_budget(a) == raw_endpoint(ds,last,den,a,i)*block_budget(a)-block_budget(a)
+}
+
+lemma scale_gap(a : @heavy.Assignment, den : Int, i : Int, j : Int, gap : Int) where {
+  proof_require: i + block_width(a,den) <= j,
+  proof_require: 0 <= gap,
+  proof_ensure: block_width(a,den)*gap <= (j-i)*gap,
+} {
+  proof_assert 0 <= (j-i-block_width(a,den))*gap
+}
+
+predicate cancel_positive_factor(left : Int, right : Int, gap : Int, factor : Int) {
+  0 < factor && (left-1+gap)*factor < right*factor → left <= right-gap
+}
+
+lemma cancel_factor(left : Int, right : Int, gap : Int, factor : Int) where {
+  proof_ensure: cancel_positive_factor(left,right,gap,factor),
+} {
+  if 0 < factor && right-gap < left {
+    proof_assert right <= left-1+gap
+    proof_assert right*factor <= (left-1+gap)*factor
+  }
+}
+
+lemma spaced_endpoints(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int, j : Int) where {
+  proof_require: raw_endpoint(ds,last,den,a,i) <= raw_endpoint(ds,last,den,a,j) - job_gap(ds,last,j),
+  proof_ensure: spaced_jobs(ds,last,den,a,i,j),
+} {
+  proof_assert endpoint_function(ds,last,den,a)(i) == raw_endpoint(ds,last,den,a,i)
+  proof_assert endpoint_function(ds,last,den,a)(j) == raw_endpoint(ds,last,den,a,j)
+  proof_assert gap_function(ds,last)(j) == job_gap(ds,last,j)
+}
+
+lemma separated_at(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int, j : Int) where {
+  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: 0 < block_budget(a),
+  proof_require: 0 < block_width(a,den),
+  proof_require: block_budget(a) <= block_width(a,den)*den,
+  proof_require: 0 <= i,
+  proof_require: i+block_width(a,den) <= j,
+  proof_require: j < ds.length(),
+  proof_ensure: spaced_jobs(ds,last,den,a,i,j),
+} {
+  gap_range(ds,last,i+1,j+1,j)
+  gap_range(ds,last,0,i+1,i)
+  gap_range(ds,last,0,j+1,j)
+  proof_assert @heavy.gap_sum(ds,last,0) == 0
+  proof_assert 0 <= last-ds[i]
+  proof_assert 0 <= (i+1)*(last-ds[i])
+  proof_assert 0 <= last-ds[j]
+  proof_assert 0 <= (j+1)*(last-ds[j])
+  proof_assert 0 <= @heavy.gap_sum(ds,last,i+1)
+  proof_assert 0 <= @heavy.gap_sum(ds,last,j+1)
+  proof_assert 0 <= (last-ds[j])
+  scale_gap(a,den,i,j,last-ds[j])
+  proof_assert block_width(a,den)*(last-ds[j]) <= @heavy.gap_sum(ds,last,j+1)-@heavy.gap_sum(ds,last,i+1)
+  proof_assert 0 <= den*@heavy.gap_sum(ds,last,i+1)
+  rounded_endpoint_bounds(ds,last,den,a,i)
+  proof_assert den*@heavy.gap_sum(ds,last,j+1) <= @heavy.endpoint(ds,last,den,block_budget(a),j)*block_budget(a)
+  scaled_width(a,den,last-ds[j])
+  proof_assert (block_width(a,den)*(last-ds[j]))*den <= (@heavy.gap_sum(ds,last,j+1)-@heavy.gap_sum(ds,last,i+1))*den
+  proof_assert (@heavy.endpoint(ds,last,den,block_budget(a),i)-1+(last-ds[j]))*block_budget(a) < @heavy.endpoint(ds,last,den,block_budget(a),j)*block_budget(a)
+  proof_assert cancel_positive_factor(raw_endpoint(ds,last,den,a,i),raw_endpoint(ds,last,den,a,j),job_gap(ds,last,j),block_budget(a))
+  proof_assert raw_endpoint(ds,last,den,a,i) <= raw_endpoint(ds,last,den,a,j) - job_gap(ds,last,j)
+  spaced_endpoints(ds,last,den,a,i,j)
+}
+
+fn failed_right(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment) -> Int {
+  @witness.bad_right(endpoint_function(ds,last,den,a),gap_function(ds,last),block_width(a,den),a.large)
+}
+
+fn failed_left(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment) -> Int {
+  @witness.bad_left(endpoint_function(ds,last,den,a),gap_function(ds,last),block_width(a,den),a.large)
+}
+
+predicate counterexample(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment) {
+  @witness.bad_pair(endpoint_function(ds,last,den,a),gap_function(ds,last),block_width(a,den),a.large,
+    failed_left(ds,last,den,a),failed_right(ds,last,den,a))
+}
+
+fn right_steps(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, j : Int) -> Int {
+  failed_right(ds,last,den,a)-j
+}
+fn left_steps(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) -> Int {
+  failed_left(ds,last,den,a)-i
+}
+
+// Instantiate the pointwise spacing theorem at both indices of a hypothetical
+// violating pair. These finite inductions run only in the verifier.
+lemma reject_right(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int, j : Int) where {
+  proof_decrease: right_steps(ds,last,den,a,j),
+  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: 0 < block_budget(a),
+  proof_require: 0 < block_width(a,den),
+  proof_require: block_budget(a) <= block_width(a,den)*den,
+  proof_require: a.large <= ds.length(),
+  proof_require: counterexample(ds,last,den,a),
+  proof_require: i == failed_left(ds,last,den,a),
+  proof_require: j <= failed_right(ds,last,den,a),
+  proof_ensure: false,
+} {
+  if j < failed_right(ds,last,den,a) {
+    reject_right(ds,last,den,a,i,j+1)
+  } else {
+    proof_assert j == failed_right(ds,last,den,a)
+    proof_assert @witness.bad_pair(endpoint_function(ds,last,den,a),gap_function(ds,last),block_width(a,den),a.large,i,j)
+    separated_at(ds,last,den,a,i,j)
+    proof_assert !spaced_jobs(ds,last,den,a,i,j)
+  }
+}
+
+lemma reject_left(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) where {
+  proof_decrease: left_steps(ds,last,den,a,i),
+  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: 0 < block_budget(a),
+  proof_require: 0 < block_width(a,den),
+  proof_require: block_budget(a) <= block_width(a,den)*den,
+  proof_require: a.large <= ds.length(),
+  proof_require: counterexample(ds,last,den,a),
+  proof_require: i <= failed_left(ds,last,den,a),
+  proof_ensure: false,
+} {
+  if i < failed_left(ds,last,den,a) {
+    reject_left(ds,last,den,a,i+1)
+  } else {
+    proof_assert i == failed_left(ds,last,den,a)
+    proof_assert @witness.bad_pair(endpoint_function(ds,last,den,a),gap_function(ds,last),block_width(a,den),a.large,i,failed_right(ds,last,den,a))
+    proof_assert i+block_width(a,den) <= failed_right(ds,last,den,a)
+    reject_right(ds,last,den,a,i,i)
+  }
+}
+
+lemma actual_separation(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment) where {
+  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: @heavy.assignment_valid(ds,last,den,a),
+  proof_ensure: 0 <= block_width(a,den),
+  proof_ensure: @capacity.overlap_width(a.large,block_width(a,den)),
+  proof_ensure: block_width(a,den)*den < block_budget(a)+den,
+  proof_ensure: @capacity.raw_separation(endpoint_function(ds,last,den,a),gap_function(ds,last),block_width(a,den),a.large),
+} {
+  proof_assert @capacity.rounded_up(block_width(a,den),block_budget(a),den)
+  proof_assert 0 <= block_width(a,den)
+  if a.large > 0 {
+    active_budget(ds,last,den,a)
+    proof_assert 0 < block_budget(a)
+    proof_assert block_budget(a) <= block_width(a,den)*den
+    proof_assert a.large <= ds.length()
+    proof_assert 0 < block_width(a,den)
+    if !@capacity.raw_separation(endpoint_function(ds,last,den,a),gap_function(ds,last),block_width(a,den),a.large) {
+      proof_assert counterexample(ds,last,den,a)
+      proof_assert 0 <= failed_left(ds,last,den,a)
+      reject_left(ds,last,den,a,0)
+    }
+
+  }
+}
+

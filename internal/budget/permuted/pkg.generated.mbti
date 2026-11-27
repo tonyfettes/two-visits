@@ -1,0 +1,23 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tonyfettes/2-visits/internal/budget/permuted"
+
+// Values
+pub fn assigned_rank(FixedArray[Int32], Int32) -> Int32
+
+pub fn compare_layout(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn consistent(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Bool
+
+pub fn count_jobs(FixedArray[Int32], Int32, FixedArray[Int32], Int32, Int32) -> Int32
+
+pub fn job_due(FixedArray[Int32], Int32, FixedArray[Int32], Int32, Int32) -> Bool
+
+pub fn observe_count(FixedArray[Int32], Int32, FixedArray[Int32], Int32) -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

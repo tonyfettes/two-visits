@@ -1,0 +1,87 @@
+#proof_import("set.Set")
+fn pick_index(p : (Int) -> Bool) -> Int = "pick"
+
+#proof_import("set.Set")
+predicate empty_selection(p : (Int) -> Bool) = "is_empty"
+
+pub predicate bounded_job_gap(h : Int, m : Int, gap : (Int) -> Int, i : Int) {
+  0 <= gap(i) && gap(i) < h+m
+}
+
+pub predicate allowed_choice(h : Int, rank : FixedArray[Int], ep : (Int) -> Int, i : Int) {
+  ep(i) <= h+rank[i] && @capacity.endpoint_or_original(h,rank[i],i,ep(i))
+}
+
+// Once the rank array is a permutation, failure of the placement contract
+// has a witness among the individual jobs.
+pub predicate job_placed(h : Int, m : Int, large : Int, den : Int, w : Int, rank : FixedArray[Int],
+                         gap : (Int) -> Int, ep : (Int) -> Int, i : Int) {
+  bounded_job_gap(h,m,gap,i) &&
+  (if i < large {
+    @capacity.endpoint_paid(ep,den,w,i) && allowed_choice(h,rank,ep,i)
+  } else {
+    @capacity.small_gap_at(gap,w,(h+m)*w-m*den,i)
+  })
+}
+
+pub predicate bad_job(h : Int, m : Int, large : Int, den : Int, w : Int, rank : FixedArray[Int],
+                      gap : (Int) -> Int, ep : (Int) -> Int, i : Int) {
+  0 <= i && i < m && !job_placed(h,m,large,den,w,rank,gap,ep,i)
+}
+
+pub fn failed_job(h : Int, m : Int, large : Int, den : Int, w : Int, rank : FixedArray[Int],
+                  gap : (Int) -> Int, ep : (Int) -> Int) -> Int {
+  pick_index(i => bad_job(h,m,large,den,w,rank,gap,ep,i))
+}
+
+pub predicate ranks_fit(rank : FixedArray[Int], m : Int, large : Int) {
+  rank.length() == m && @tally.row_ranks(i => rank[i],m) && 0 <= large && large <= m
+}
+
+predicate all_placed(h : Int, m : Int, large : Int, den : Int, w : Int, rank : FixedArray[Int],
+                     gap : (Int) -> Int, ep : (Int) -> Int) {
+  ∀ i : Int, 0 <= i && i < m → job_placed(h,m,large,den,w,rank,gap,ep,i)
+}
+
+lemma combine_placements(h : Int, m : Int, large : Int, den : Int, w : Int, rank : FixedArray[Int],
+                         gap : (Int) -> Int, ep : (Int) -> Int) where {
+  proof_require: ranks_fit(rank,m,large),
+  proof_require: all_placed(h,m,large,den,w,rank,gap,ep),
+  proof_ensure: @capacity.heavy_placements(h,m,large,den,w,rank,gap,ep),
+} {
+  proof_assert @capacity.paid_endpoints(ep,den,w,large)
+  proof_assert @capacity.small_gaps(gap,w,(h+m)*w-m*den,large,m)
+}
+
+pub predicate invalid_placements(h : Int, m : Int, large : Int, den : Int, w : Int, rank : FixedArray[Int], gap : (Int) -> Int, ep : (Int) -> Int) {
+  !@capacity.heavy_placements(h,m,large,den,w,rank,gap,ep)
+}
+
+pub lemma exhibit_failed_job(h : Int, m : Int, large : Int, den : Int, w : Int, rank : FixedArray[Int],
+                             gap : (Int) -> Int, ep : (Int) -> Int) where {
+  proof_require: ranks_fit(rank,m,large),
+  proof_require: invalid_placements(h,m,large,den,w,rank,gap,ep),
+  proof_ensure: bad_job(h,m,large,den,w,rank,gap,ep,failed_job(h,m,large,den,w,rank,gap,ep)),
+} {
+  proof_assert !all_placed(h,m,large,den,w,rank,gap,ep)
+  proof_assert ∃ i : Int, bad_job(h,m,large,den,w,rank,gap,ep,i)
+  proof_assert !empty_selection(i => bad_job(h,m,large,den,w,rank,gap,ep,i))
+}
+
+
+// Keep the first-order statement intact when instantiating it with the
+// scheduler's concrete endpoint and gap functions.
+pub predicate detects_failure(h : Int, m : Int, large : Int, den : Int, w : Int, rank : FixedArray[Int],
+                             gap : (Int) -> Int, ep : (Int) -> Int) {
+  ranks_fit(rank,m,large) && invalid_placements(h,m,large,den,w,rank,gap,ep) →
+    bad_job(h,m,large,den,w,rank,gap,ep,failed_job(h,m,large,den,w,rank,gap,ep))
+}
+
+lemma detection(h : Int, m : Int, large : Int, den : Int, w : Int, rank : FixedArray[Int],
+                gap : (Int) -> Int, ep : (Int) -> Int) where {
+  proof_ensure: detects_failure(h,m,large,den,w,rank,gap,ep),
+} {
+  if ranks_fit(rank,m,large) && invalid_placements(h,m,large,den,w,rank,gap,ep) {
+    exhibit_failed_job(h,m,large,den,w,rank,gap,ep)
+  }
+}

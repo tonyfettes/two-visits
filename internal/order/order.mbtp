@@ -1,0 +1,255 @@
+#proof_import("int.NumOf")
+fn count_if(p : (Int) -> Bool, lo : Int, hi : Int) -> Int = "numof"
+
+pub fn count_below(keys : FixedArray[Int], k : Int, hi : Int) -> Int {
+  count_if(i => keys[i] < k, 0, hi)
+}
+
+fn count_equal(keys : FixedArray[Int], k : Int, hi : Int) -> Int {
+  count_if(i => keys[i] == k, 0, hi)
+}
+
+fn bucket_start(keys : FixedArray[Int], k : Int) -> Int {
+  count_below(keys, k, keys.length())
+}
+
+pub predicate bounded_keys(keys : FixedArray[Int], last : Int) {
+  ∀ i : Int, 0 <= i && i < keys.length() → (0 <= keys[i] && keys[i] <= last)
+}
+
+fn indicator(a : Int, b : Int) -> Int { if a == b { 1 } else { 0 } }
+fn below_indicator(a : Int, b : Int) -> Int { if a < b { 1 } else { 0 } }
+
+lemma occurrence_step(keys : FixedArray[Int], k : Int, i : Int) where {
+  proof_require: 0 <= i,
+  proof_ensure: count_equal(keys, k, i + 1) == count_equal(keys, k, i) + indicator(keys[i], k),
+} {}
+
+lemma below_step(keys : FixedArray[Int], k : Int, i : Int) where {
+  proof_require: 0 <= i,
+  proof_ensure: count_below(keys, k, i + 1) == count_below(keys, k, i) + below_indicator(keys[i], k),
+} {}
+
+lemma split_bucket(keys : FixedArray[Int], k : Int, hi : Int) where {
+  proof_decrease: hi,
+  proof_require: 0 <= hi,
+  proof_require: hi <= keys.length(),
+  proof_ensure: count_below(keys, k + 1, hi) == count_below(keys, k, hi) + count_equal(keys, k, hi),
+} {
+  if hi > 0 {
+    split_bucket(keys, k, hi - 1)
+    below_step(keys, k + 1, hi - 1)
+    below_step(keys, k, hi - 1)
+    occurrence_step(keys, k, hi - 1)
+    proof_assert below_indicator(keys[hi - 1], k + 1) == below_indicator(keys[hi - 1], k) + indicator(keys[hi - 1], k)
+  }
+}
+
+lemma zero_start(keys : FixedArray[Int], last : Int) where {
+  proof_require: bounded_keys(keys, last),
+  proof_ensure: bucket_start(keys, 0) == 0,
+} {}
+
+pub fn rank(keys : FixedArray[Int], i : Int) -> Int {
+  bucket_start(keys, keys[i]) + count_equal(keys, keys[i], i)
+}
+
+lemma bucket_bounds(keys : FixedArray[Int], k : Int) where {
+  proof_ensure: 0 <= bucket_start(keys, k),
+  proof_ensure: bucket_start(keys, k) <= keys.length(),
+} {}
+
+lemma bucket_monotone(keys : FixedArray[Int], a : Int, b : Int) where {
+  proof_require: a <= b,
+  proof_ensure: bucket_start(keys, a) <= bucket_start(keys, b),
+} {}
+
+lemma rank_in_bucket(keys : FixedArray[Int], i : Int) where {
+  proof_require: 0 <= i,
+  proof_require: i < keys.length(),
+  proof_ensure: bucket_start(keys, keys[i]) <= rank(keys, i),
+  proof_ensure: rank(keys, i) < bucket_start(keys, keys[i] + 1),
+} {
+  split_bucket(keys, keys[i], keys.length())
+  proof_assert count_equal(keys, keys[i], i) < count_equal(keys, keys[i], keys.length())
+}
+
+lemma ranks_distinct(keys : FixedArray[Int], i : Int, j : Int) where {
+  proof_require: 0 <= i,
+  proof_require: i < j,
+  proof_require: j < keys.length(),
+  proof_ensure: rank(keys, i) != rank(keys, j),
+} {
+  rank_in_bucket(keys, i)
+  rank_in_bucket(keys, j)
+  if keys[i] < keys[j] {
+    bucket_monotone(keys, keys[i] + 1, keys[j])
+  } else {
+    if keys[j] < keys[i] {
+      bucket_monotone(keys, keys[j] + 1, keys[i])
+    } else {
+      proof_assert count_equal(keys, keys[i], i) < count_equal(keys, keys[i], j)
+    }
+  }
+}
+
+predicate histogram(keys : FixedArray[Int], offsets : FixedArray[Int], hi : Int, start : Int) {
+  ∀ k : Int, start <= k && k < offsets.length() → offsets[k] == count_equal(keys, k, hi)
+}
+
+predicate starting_offsets(keys : FixedArray[Int], offsets : FixedArray[Int], hi : Int) {
+  ∀ k : Int, 0 <= k && k < hi → offsets[k] == bucket_start(keys, k)
+}
+
+// Describe each bucket update before the checked in-place assignment.
+#proof_import("array.Array")
+fn updated_bucket(a : FixedArray[Int], i : Int, v : Int) -> FixedArray[Int] = "([<-])"
+
+fn store_bucket(a : FixedArray[Int], i : Int, v : Int) -> FixedArray[Int] { updated_bucket(a,i,v) }
+
+lemma add_occurrence(keys : FixedArray[Int], counts : FixedArray[Int], i : Int, k : Int, next : Int) where {
+  proof_require: 0 <= i,
+  proof_require: i < keys.length(),
+  proof_require: k == keys[i],
+  proof_require: histogram(keys,counts,i,0),
+  proof_require: next == count_equal(keys,k,i) + 1,
+  proof_ensure: histogram(keys,store_bucket(counts,k,next),i+1,0),
+} {}
+
+lemma store_start(keys : FixedArray[Int], offsets : FixedArray[Int], k : Int, total : Int) where {
+  proof_require: 0 <= k,
+  proof_require: histogram(keys,offsets,keys.length(),k),
+  proof_require: starting_offsets(keys,offsets,k),
+  proof_require: total == bucket_start(keys,k),
+  proof_ensure: histogram(keys,store_bucket(offsets,k,total),keys.length(),k+1),
+  proof_ensure: starting_offsets(keys,store_bucket(offsets,k,total),k+1),
+} {}
+
+predicate next_offsets(keys : FixedArray[Int], offsets : FixedArray[Int], hi : Int) {
+  ∀ k : Int, 0 <= k && k < offsets.length() →
+    offsets[k] == bucket_start(keys, k) + count_equal(keys, k, hi)
+}
+
+pub predicate ranked_order(keys : FixedArray[Int], order : FixedArray[Int], hi : Int) {
+  order.length() == keys.length() &&
+  (∀ i : Int, 0 <= i && i < hi → order[rank(keys, i)] == i)
+}
+
+lemma rank_bounds(keys : FixedArray[Int], i : Int) where {
+  proof_require: 0 <= i,
+  proof_require: i < keys.length(),
+  proof_ensure: 0 <= rank(keys, i),
+  proof_ensure: rank(keys, i) < keys.length(),
+} {
+  rank_in_bucket(keys, i)
+  bucket_bounds(keys, keys[i])
+  bucket_bounds(keys, keys[i] + 1)
+}
+
+lemma ranked_next(keys : FixedArray[Int], order : FixedArray[Int], i : Int) where {
+  proof_require: ranked_order(keys, order, i),
+  proof_require: order[rank(keys, i)] == i,
+  proof_ensure: ranked_order(keys, order, i + 1),
+} {}
+
+predicate all_other_offsets(keys : FixedArray[Int], offsets : FixedArray[Int], i : Int) {
+  ∀ k : Int, 0 <= k && k < offsets.length() && k != keys[i] →
+    offsets[k] == bucket_start(keys, k) + count_equal(keys, k, i)
+}
+
+lemma advanced_offsets(keys : FixedArray[Int], offsets : FixedArray[Int], i : Int) where {
+  proof_require: 0 <= i,
+  proof_require: i < keys.length(),
+  proof_require: all_other_offsets(keys, offsets, i),
+  proof_require: offsets[keys[i]] == rank(keys, i) + 1,
+  proof_ensure: next_offsets(keys, offsets, i + 1),
+} {}
+
+pub predicate positions(keys : FixedArray[Int], jobs : FixedArray[Int]) {
+  jobs.length() == keys.length() &&
+  (∀ j : Int, 0 <= j && j < jobs.length() →
+    (0 <= jobs[j] && jobs[j] < keys.length() && rank(keys, jobs[j]) == j))
+}
+
+pub predicate sorted_indices(keys : FixedArray[Int], jobs : FixedArray[Int]) {
+  ∀ i : Int, ∀ j : Int, 0 <= i && i <= j && j < jobs.length() →
+    keys[jobs[i]] <= keys[jobs[j]]
+}
+
+lemma unequal_ranks(keys : FixedArray[Int], i : Int, j : Int) where {
+  proof_require: 0 <= i,
+  proof_require: i < keys.length(),
+  proof_require: 0 <= j,
+  proof_require: j < keys.length(),
+  proof_require: i != j,
+  proof_ensure: rank(keys, i) != rank(keys, j),
+} {
+  if i < j { ranks_distinct(keys, i, j) } else { ranks_distinct(keys, j, i) }
+}
+
+fn rank_function(keys : FixedArray[Int]) -> (Int) -> Int { i => rank(keys,i) }
+
+lemma value_at_rank(keys : FixedArray[Int], jobs : FixedArray[Int], i : Int, j : Int) where {
+  proof_require: ranked_order(keys, jobs, keys.length()),
+  proof_require: 0 <= i,
+  proof_require: i < keys.length(),
+  proof_require: rank(keys,i) == j,
+  proof_ensure: jobs[j] == i,
+} {
+  proof_assert jobs[rank(keys,i)] == i
+}
+
+lemma ranks_onto(keys : FixedArray[Int]) where {
+  proof_ensure: @finite.onto(rank_function(keys), keys.length()),
+} {
+  proof_assert @finite.in_range(rank_function(keys), keys.length())
+  proof_assert ∀ i : Int, ∀ j : Int, 0 <= i && i < keys.length() && 0 <= j && j < keys.length() && i != j → rank(keys, i) != rank(keys, j)
+  proof_assert @finite.injective(rank_function(keys), keys.length())
+}
+
+// Shrink the search interval until its final index is a preimage of j.
+lemma inverse_from_hit(keys : FixedArray[Int], jobs : FixedArray[Int], j : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: ranked_order(keys,jobs,keys.length()),
+  proof_require: 0 <= n,
+  proof_require: n <= keys.length(),
+  proof_require: @finite.hits(rank_function(keys),n,j),
+  proof_ensure: 0 <= jobs[j],
+  proof_ensure: jobs[j] < keys.length(),
+  proof_ensure: rank(keys,jobs[j]) == j,
+} {
+  proof_assert 0 < n
+  if rank(keys,n-1) == j {
+    value_at_rank(keys,jobs,n-1,j)
+  } else {
+    proof_assert @finite.hits(rank_function(keys),n-1,j)
+    inverse_from_hit(keys,jobs,j,n-1)
+  }
+}
+
+lemma inverse_rank(keys : FixedArray[Int], jobs : FixedArray[Int], j : Int) where {
+  proof_require: ranked_order(keys, jobs, keys.length()),
+  proof_require: 0 <= j,
+  proof_require: j < keys.length(),
+  proof_ensure: 0 <= jobs[j],
+  proof_ensure: jobs[j] < keys.length(),
+  proof_ensure: rank(keys, jobs[j]) == j,
+} {
+  ranks_onto(keys)
+  proof_assert @finite.hits(rank_function(keys),keys.length(),j)
+  inverse_from_hit(keys,jobs,j,keys.length())
+}
+
+lemma ordered_pair(keys : FixedArray[Int], jobs : FixedArray[Int], i : Int, j : Int) where {
+  proof_require: positions(keys, jobs),
+  proof_require: 0 <= i,
+  proof_require: i <= j,
+  proof_require: j < jobs.length(),
+  proof_ensure: keys[jobs[i]] <= keys[jobs[j]],
+} {
+  if keys[jobs[j]] < keys[jobs[i]] {
+    rank_in_bucket(keys, jobs[i])
+    rank_in_bucket(keys, jobs[j])
+    bucket_monotone(keys, keys[jobs[j]] + 1, keys[jobs[i]])
+  }
+}

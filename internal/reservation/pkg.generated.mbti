@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tonyfettes/2-visits/internal/reservation"
+
+import {
+  "tonyfettes/2-visits/natural",
+}
+
+// Values
+pub fn canonical_suffix(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
+
+pub fn eligible_prefix(FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
+
+pub fn establish_lower(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32) -> Unit
+
+pub fn reserve_rows(FixedArray[Int32], FixedArray[Int32], Int32, FixedArray[@natural.Nat], @natural.Nat) -> FixedArray[Int32]
+
+pub fn reserved_suffix(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32) -> Bool
+
+pub fn stopped_peeling(FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

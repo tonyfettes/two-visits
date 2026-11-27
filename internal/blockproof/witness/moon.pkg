@@ -1,0 +1,5 @@
+import {
+  "tonyfettes/2-visits/internal/capacity",
+}
+
+proof_enabled = true

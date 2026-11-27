@@ -1,0 +1,36 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tonyfettes/2-visits/natural"
+
+// Values
+pub fn add(Nat, Nat) -> Nat
+
+pub fn ceil_div(Nat, Nat) -> Nat
+
+pub fn compare(Nat, Nat) -> Int32
+
+pub fn from_int(Int32) -> Nat
+
+pub fn multiply(Nat, Nat) -> Nat
+
+pub fn one() -> Nat
+
+pub fn subtract(Nat, Nat) -> Nat
+
+pub fn to_bounded_int(Nat, Int32) -> Int32
+
+pub fn value(Nat) -> Int32
+
+pub fn zero() -> Nat
+
+// Errors
+
+// Types and methods
+pub enum Nat {
+  Zero
+  One(Nat)
+  Two(Nat)
+}
+
+// Type aliases
+
+// Traits

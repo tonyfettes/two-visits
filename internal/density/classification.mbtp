@@ -1,0 +1,63 @@
+// Exact density comparisons are independent of the positive common denominator.
+predicate cross_term(d : Int, k : Int, l : Int) {
+  (k / d) * l == (l / d) * k
+}
+
+lemma rescale_term(d : Int, k : Int, l : Int) where {
+  proof_require: is_multiple(k,d),
+  proof_require: is_multiple(l,d),
+  proof_ensure: cross_term(d,k,l),
+} {
+  proof_assert (k/d)*l == (k/d)*((l/d)*d)
+  proof_assert (l/d)*k == (l/d)*((k/d)*d)
+}
+
+predicate cross_step(x : Int, y : Int, term : Int, other : Int, k : Int, l : Int, total : Int, nextsum : Int) {
+  x*l == y*k && term*l == other*k && total == x+term && nextsum == y+other → total*l == nextsum*k
+}
+
+lemma add_cross_products(x : Int, y : Int, term : Int, other : Int, k : Int, l : Int, total : Int, nextsum : Int) where {
+  proof_ensure: cross_step(x,y,term,other,k,l,total,nextsum),
+} {}
+
+lemma rescale_sum(ds : FixedArray[@natural.Nat], k : Int, l : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: 0 <= n,
+  proof_require: common_den(ds,n,k),
+  proof_require: common_den(ds,n,l),
+  proof_ensure: weight_sum(ds,k,n)*l == weight_sum(ds,l,n)*k,
+} {
+  if n > 0 {
+    rescale_sum(ds,k,l,n-1)
+    proof_assert is_multiple(k,@natural.value(ds[n-1])) && is_multiple(l,@natural.value(ds[n-1]))
+    proof_assert cross_term(@natural.value(ds[n-1]),k,l)
+    proof_assert scaled_weight(ds,k,n-1)*l == scaled_weight(ds,l,n-1)*k
+    proof_assert weight_sum(ds,k,n) == weight_sum(ds,k,n-1)+scaled_weight(ds,k,n-1)
+    proof_assert weight_sum(ds,l,n) == weight_sum(ds,l,n-1)+scaled_weight(ds,l,n-1)
+    proof_assert cross_step(weight_sum(ds,k,n-1),weight_sum(ds,l,n-1),scaled_weight(ds,k,n-1),scaled_weight(ds,l,n-1),k,l,weight_sum(ds,k,n),weight_sum(ds,l,n))
+  } else {
+    proof_assert weight_sum(ds,k,0) == 0 && weight_sum(ds,l,0) == 0
+  }
+}
+
+predicate same_comparison(x : Int, k : Int, y : Int, l : Int) {
+  0 < k && 0 < l && x*l == y*k → (x <= k) == (y <= l)
+}
+
+lemma compare_products(x : Int, k : Int, y : Int, l : Int) where {
+  proof_ensure: same_comparison(x,k,y,l),
+} {}
+
+lemma scale_independent(ds : FixedArray[@natural.Nat], k : Int, l : Int) where {
+  proof_require: common_den(ds,ds.length(),k),
+  proof_require: common_den(ds,ds.length(),l),
+  proof_ensure: (weight_sum(ds,k,ds.length()) <= k) == (weight_sum(ds,l,ds.length()) <= l),
+} {
+  rescale_sum(ds,k,l,ds.length())
+  proof_assert same_comparison(weight_sum(ds,k,ds.length()),k,weight_sum(ds,l,ds.length()),l)
+}
+
+pub lemma unique_classification(ds : FixedArray[@natural.Nat]) where {
+  proof_require: classifies_density(ds,true),
+  proof_ensure: classifies_density(ds,false) == false,
+} {}

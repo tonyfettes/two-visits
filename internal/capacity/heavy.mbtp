@@ -1,0 +1,293 @@
+// The first large jobs use max(h+i+1, endpoint(i)). Others fit the small-gap
+// bound. The rank is one-based and i names the original job in deadline order.
+pub predicate endpoint_paid(ep : (Int) -> Int, den : Int, w : Int, i : Int) {
+  (i+1)*den <= ep(i)*w
+}
+
+pub predicate paid_endpoints(ep : (Int) -> Int, den : Int, w : Int, n : Int) {
+  ∀ i : Int, 0 <= i && i < n → endpoint_paid(ep,den,w,i)
+}
+
+pub predicate small_gap_at(gap : (Int) -> Int, w : Int, b : Int, i : Int) {
+  gap(i)*w <= b
+}
+
+pub predicate small_gaps(gap : (Int) -> Int, w : Int, b : Int, large : Int, m : Int) {
+  ∀ i : Int, large <= i && i < m → small_gap_at(gap,w,b,i)
+}
+
+pub predicate heavy_placements(h : Int, m : Int, large : Int, den : Int, w : Int,
+                               rank : FixedArray[Int], gap : (Int) -> Int, ep : (Int) -> Int) {
+  rank.length() == m && @tally.row_ranks(j => rank[j], m) && 0 <= large && large <= m &&
+  (∀ i : Int, 0 <= i && i < m → 0 <= gap(i) && gap(i) < h + m) &&
+  paid_endpoints(ep,den,w,large) &&
+  (∀ i : Int, 0 <= i && i < large →
+    ep(i) <= h + rank[i] &&
+    endpoint_or_original(h,rank[i],i,ep(i))) &&
+  small_gaps(gap,w,(h+m)*w-m*den,large,m)
+}
+
+pub predicate endpoint_or_original(h : Int, r : Int, i : Int, ep : Int) {
+  h + r == ep || r == i + 1
+}
+
+pub predicate raw_separation(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, large : Int) {
+  separated(ep, gap, k, large)
+}
+
+pub fn heavy_due(h : Int, m : Int, rank : FixedArray[Int], gap : (Int) -> Int, i : Int, u : Int) -> Bool {
+  (h + rank[i]) + (h + m - gap(i)) <= u
+}
+
+pub fn heavy_indicators(h : Int, m : Int, rank : FixedArray[Int], gap : (Int) -> Int, u : Int) -> (Int) -> Bool {
+  i => heavy_due(h,m,rank,gap,i,u)
+}
+
+pub fn heavy_cutoff_count(h : Int, m : Int, rank : FixedArray[Int], gap : (Int) -> Int, u : Int) -> Int {
+  count_if(heavy_indicators(h,m,rank,gap,u), 0, m)
+}
+
+// The executable block's relative deadlines determine the concrete gap.
+pub fn deadline_gaps(ds : FixedArray[Int], last : Int) -> (Int) -> Int {
+  i => last-ds[i]
+}
+
+pub fn concrete_due_count(ds : FixedArray[Int], last : Int, rank : FixedArray[Int], u : Int, n : Int) -> Int {
+  count_if(heavy_indicators(last-ds.length(),ds.length(),rank,deadline_gaps(ds,last),u),0,n)
+}
+
+fn raw_job(ep : (Int) -> Int, gap : (Int) -> Int, large : Int, i : Int, v : Int) -> Bool {
+  i < large && raw_active(ep, gap, i, v)
+}
+
+lemma raw_job_count(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, large : Int, m : Int, v : Int) where {
+  proof_require: 0 <= large,
+  proof_require: large <= m,
+  proof_require: 0 <= k,
+  proof_require: overlap_width(large,k),
+  proof_require: raw_separation(ep, gap, k, large),
+  proof_ensure: count_if(i => raw_job(ep,gap,large,i,v), 0, m) <= k,
+} {
+  proof_assert count_if(i => raw_job(ep,gap,large,i,v), large, m) == 0
+  proof_assert count_if(i => raw_job(ep,gap,large,i,v), 0, large) == count_if(i => raw_active(ep,gap,i,v), 0, large)
+  proof_assert count_if(i => raw_job(ep,gap,large,i,v), 0, m) == count_if(i => raw_active(ep,gap,i,v), 0, large)
+  if k > 0 { raw_overlap(ep,gap,large,k,v) }
+}
+
+// A rank whose row has already passed is covered by the proportional share.
+lemma passed_rank(h : Int, m : Int, r : Int, den : Int, w : Int, v : Int) where {
+  proof_require: 0 <= h,
+  proof_require: 0 < m,
+  proof_require: 0 < r,
+  proof_require: r <= m,
+  proof_require: 0 < den,
+  proof_require: 0 <= w,
+  proof_require: m * den <= (h + m) * w,
+  proof_require: h + r <= v,
+  proof_ensure: r * den <= v * w,
+} {
+  proof_assert 0 <= (m-r)*h
+  proof_assert r * (h+m) <= m * (h+r)
+  proof_assert m * (h+r) <= m*v
+  scale_share(r,h+m,m,den,w,v)
+}
+
+predicate due_charged(h : Int, m : Int, rank : FixedArray[Int], gap : (Int) -> Int, ep : (Int) -> Int,
+                      large : Int, den : Int, w : Int, i : Int, v : Int) {
+  heavy_due(h,m,rank,gap,i,h+m+v) → within_charge(rank,gap,ep,large,den,w,i,v)
+}
+
+predicate within_charge(rank : FixedArray[Int], gap : (Int) -> Int, ep : (Int) -> Int,
+                        large : Int, den : Int, w : Int, i : Int, v : Int) {
+  rank[i]*den <= v*w || raw_job(ep,gap,large,i,v)
+}
+
+lemma classify_due(h : Int, m : Int, large : Int, den : Int, w : Int,
+                   rank : FixedArray[Int], gap : (Int) -> Int, ep : (Int) -> Int, i : Int, v : Int) where {
+  proof_require: 0 <= h,
+  proof_require: 0 < m,
+  proof_require: 0 < den,
+  proof_require: 0 < w,
+  proof_require: w <= den,
+  proof_require: m * den <= (h+m) * w,
+  proof_require: heavy_placements(h,m,large,den,w,rank,gap,ep),
+  proof_require: 0 <= i,
+  proof_require: i < m,
+  proof_ensure: due_charged(h,m,rank,gap,ep,large,den,w,i,v),
+} {
+  if h+rank[i] + (h+m-gap(i)) <= h+m+v {
+    proof_assert 1 <= rank[i] && rank[i] <= m
+    if i < large {
+      proof_assert ep(i) <= h+rank[i]
+      proof_assert endpoint_or_original(h,rank[i],i,ep(i))
+      proof_assert ep(i)-gap(i) <= v
+      if v < ep(i) {
+        proof_assert raw_job(ep,gap,large,i,v)
+      } else {
+        if h+rank[i] <= v {
+          passed_rank(h,m,rank[i],den,w,v)
+        } else {
+          proof_assert rank[i] == i+1
+          proof_assert (i+1)*den <= ep(i)*w
+          proof_assert ep(i)*w <= v*w
+          proof_assert rank[i]*den <= v*w
+        }
+      }
+    } else {
+      proof_assert gap(i)*w <= (h+m)*w-m*den
+      product_nonnegative(m-rank[i],den-w)
+      proof_assert rank[i]*den + gap(i)*w <= (h+rank[i])*w
+      proof_assert (h+rank[i]-gap(i))*w <= v*w
+      proof_assert rank[i]*den <= v*w
+    }
+    proof_assert within_charge(rank,gap,ep,large,den,w,i,v)
+  }
+}
+
+fn due_prefix(h : Int, m : Int, rank : FixedArray[Int], gap : (Int) -> Int, v : Int, n : Int) -> Int {
+  count_if(heavy_indicators(h,m,rank,gap,h+m+v),0,n)
+}
+fn paid_prefix(rank : FixedArray[Int], den : Int, x : Int, n : Int) -> Int {
+  count_if(i => rank[i]*den <= x,0,n)
+}
+fn raw_prefix(ep : (Int) -> Int, gap : (Int) -> Int, large : Int, v : Int, n : Int) -> Int {
+  count_if(i => raw_job(ep,gap,large,i,v),0,n)
+}
+
+fn unit_if(b : Bool) -> Int { if b { 1 } else { 0 } }
+
+lemma advance_count(p : (Int) -> Bool, n : Int) where {
+  proof_require: 0 < n,
+  proof_ensure: count_if(p,0,n) == count_if(p,0,n-1) + unit_if(p(n-1)),
+} {}
+
+// Count the pointwise cover by induction on the actual job prefix.
+lemma count_classified(h : Int, m : Int, large : Int, den : Int, w : Int, v : Int,
+                       rank : FixedArray[Int], gap : (Int) -> Int, ep : (Int) -> Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: 0 <= n,
+  proof_require: n <= m,
+  proof_require: 0 <= h,
+  proof_require: 0 < m,
+  proof_require: 0 < den,
+  proof_require: 0 < w,
+  proof_require: w <= den,
+  proof_require: m * den <= (h+m) * w,
+  proof_require: heavy_placements(h,m,large,den,w,rank,gap,ep),
+  proof_ensure: due_prefix(h,m,rank,gap,v,n) <=
+    paid_prefix(rank,den,v*w,n) + raw_prefix(ep,gap,large,v,n),
+} {
+  if n > 0 {
+    count_classified(h,m,large,den,w,v,rank,gap,ep,n-1)
+    classify_due(h,m,large,den,w,rank,gap,ep,n-1,v)
+    proof_assert heavy_due(h,m,rank,gap,n-1,h+m+v) →
+      rank[n-1]*den <= v*w || raw_job(ep,gap,large,n-1,v)
+    proof_assert unit_if(heavy_due(h,m,rank,gap,n-1,h+m+v)) <= unit_if(rank[n-1]*den <= v*w) + unit_if(raw_job(ep,gap,large,n-1,v))
+    proof_assert due_prefix(h,m,rank,gap,v,n) == due_prefix(h,m,rank,gap,v,n-1) + unit_if(heavy_due(h,m,rank,gap,n-1,h+m+v))
+    proof_assert paid_prefix(rank,den,v*w,n) == paid_prefix(rank,den,v*w,n-1) + unit_if(rank[n-1]*den <= v*w)
+    proof_assert raw_prefix(ep,gap,large,v,n) == raw_prefix(ep,gap,large,v,n-1) + unit_if(raw_job(ep,gap,large,n-1,v))
+
+  }
+}
+
+lemma due_count_bound(h : Int, m : Int, large : Int, den : Int, w : Int, k : Int,
+                       rank : FixedArray[Int], gap : (Int) -> Int, ep : (Int) -> Int, v : Int) where {
+  proof_require: 0 <= h,
+  proof_require: 0 < m,
+  proof_require: 0 < den,
+  proof_require: 0 < w,
+  proof_require: w <= den,
+  proof_require: m * den <= (h+m) * w,
+  proof_require: heavy_placements(h,m,large,den,w,rank,gap,ep),
+  proof_require: 0 <= k,
+  proof_require: overlap_width(large,k),
+  proof_require: raw_separation(ep,gap,k,large),
+  proof_ensure: heavy_cutoff_count(h,m,rank,gap,h+m+v) <= k + @tally.scaled_ranks(j => rank[j],m,den,v*w),
+} {
+  count_classified(h,m,large,den,w,v,rank,gap,ep,m)
+  raw_job_count(ep,gap,k,large,m,v)
+  proof_assert raw_prefix(ep,gap,large,v,m) <= k
+  proof_assert heavy_cutoff_count(h,m,rank,gap,h+m+v) == due_prefix(h,m,rank,gap,v,m)
+  proof_assert paid_prefix(rank,den,v*w,m) == @tally.scaled_ranks(j => rank[j],m,den,v*w)
+}
+
+pub predicate overlap_width(large : Int, k : Int) { large == 0 || 0 < k }
+lemma early_capacity(h : Int, m : Int, den : Int, w : Int, k : Int, u : Int, c : Int) where {
+  proof_require: h < u,
+  proof_require: u < h+m,
+  proof_require: 0 < den,
+  proof_require: w <= den,
+  proof_require: k*den < (h+m)*w - m*den + den,
+  proof_require: c <= k,
+  proof_ensure: (reserved_count(h,m,u) + c)*den < u*w + den,
+} {
+  proof_assert 0 <= (h+m-u)*(den-w)
+  proof_assert (u-h)*den + (h+m)*w - m*den <= u*w
+  proof_assert c*den <= k*den
+  proof_assert reserved_count(h,m,u) == u-h
+  proof_assert (u-h+c)*den == (u-h)*den + c*den
+  proof_assert c*den < (h+m)*w-m*den+den
+  proof_assert (u-h)*den + c*den < u*w + den
+}
+
+lemma late_capacity(m : Int, last : Int, den : Int, w : Int, k : Int, v : Int, c : Int, charged_count : Int) where {
+  proof_require: 0 < den,
+  proof_require: k*den < last*w - m*den + den,
+  proof_require: c <= k + charged_count,
+  proof_require: charged_count*den <= v*w,
+  proof_ensure: (m+c)*den < (last+v)*w + den,
+} {
+  proof_assert c*den <= (k+charged_count)*den
+}
+
+// Keep the counted rows, cutoff assignment and its raw-overlap witness
+// together when transporting the bound to the concrete calendar.
+pub predicate certified_share(h : Int, m : Int, large : Int, den : Int, w : Int, k : Int,
+                               rank : FixedArray[Int], gap : (Int) -> Int, ep : (Int) -> Int,
+                               u : Int, c : Int, charged_count : Int) {
+  raw_separation(ep,gap,k,large) && c == heavy_cutoff_count(h,m,rank,gap,u) &&
+  charged_count == @tally.scaled_ranks(j => rank[j],m,den,(u-h-m)*w) &&
+  (reserved_count(h,m,u)+c)*den < u*w+den
+}
+
+// At u >= D, each due job is paid for either by its rank up to W(u-D)/K
+// or by one of the k overlapping raw intervals. The block is allowed one
+// upward rounding, even when k = 0 and every gap is zero.
+pub lemma heavy_capacity(h : Int, m : Int, large : Int, den : Int, w : Int, k : Int,
+                         rank : FixedArray[Int], gap : (Int) -> Int, ep : (Int) -> Int,
+                         u : Int, c : Int, charged_count : Int) where {
+  proof_require: 0 <= h,
+  proof_require: 0 < m,
+  proof_require: 0 < den,
+  proof_require: 0 < w,
+  proof_require: w <= den,
+  proof_require: m*den <= (h+m)*w,
+  proof_require: 0 <= k,
+  proof_require: overlap_width(large,k),
+  proof_require: k*den < (h+m)*w - m*den + den,
+  proof_require: heavy_placements(h,m,large,den,w,rank,gap,ep),
+  proof_require: raw_separation(ep,gap,k,large),
+  proof_require: 0 <= u,
+  proof_require: c == heavy_cutoff_count(h,m,rank,gap,u),
+  proof_require: charged_count == @tally.scaled_ranks(j => rank[j],m,den,(u-h-m)*w),
+  proof_ensure: certified_share(h,m,large,den,w,k,rank,gap,ep,u,c,charged_count),
+} {
+  if u <= h {
+    proof_assert ∀ i : Int, 0 <= i && i < m → !heavy_due(h,m,rank,gap,i,u)
+    proof_assert c == 0
+    proof_assert 0 <= u*w
+  } else {
+    due_count_bound(h,m,large,den,w,k,rank,gap,ep,u-h-m)
+    if u < h+m {
+      proof_assert (u-h-m)*w < 0
+      proof_assert ∀ i : Int, 0 <= i && i < m → rank[i]*den > (u-h-m)*w
+      proof_assert charged_count == 0
+      early_capacity(h,m,den,w,k,u,c)
+    } else {
+      proof_assert 0 <= (u-h-m)*w
+      proof_assert charged_count * den <= (u-h-m)*w
+      late_capacity(m,h+m,den,w,k,u-h-m,c,charged_count)
+    }
+  }
+  proof_assert (reserved_count(h,m,u)+c)*den < w*u+den
+}

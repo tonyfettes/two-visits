@@ -1,0 +1,37 @@
+// Two finite indicators may use different index origins. Relating each
+// point suffices for equality of their sums, including the empty range.
+pub predicate correspond(p : (Int) -> Bool, a : Int, q : (Int) -> Bool, b : Int, n : Int) {
+  ∀ i : Int, 0 <= i && i < n → p(a+i) == q(b+i)
+}
+
+pub predicate equal_counts(p : (Int) -> Bool, a : Int, q : (Int) -> Bool, b : Int, n : Int) {
+  count_in_block(p,a,a+n) == count_in_block(q,b,b+n)
+}
+
+lemma corresponding_at(p : (Int) -> Bool, a : Int, q : (Int) -> Bool, b : Int, n : Int, i : Int) where {
+  proof_require: correspond(p,a,q,b,n),
+  proof_require: 0 <= i,
+  proof_require: i < n,
+  proof_ensure: p(a+i) == q(b+i),
+} {}
+
+pub lemma compare_counts(p : (Int) -> Bool, a : Int, q : (Int) -> Bool, b : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: 0 <= n,
+  proof_require: correspond(p,a,q,b,n),
+  proof_ensure: equal_counts(p,a,q,b,n),
+} {
+  if n > 0 {
+    compare_counts(p,a,q,b,n-1)
+    corresponding_at(p,a,q,b,n,n-1)
+    proof_assert a+(n-1) == a+n-1 && b+(n-1) == b+n-1
+    proof_assert p(a+n-1) == q(b+n-1)
+    if p(a+n-1) {
+      proof_assert count_in_block(p,a,a+n) == count_in_block(p,a,a+n-1)+1
+      proof_assert count_in_block(q,b,b+n) == count_in_block(q,b,b+n-1)+1
+    } else {
+      proof_assert count_in_block(p,a,a+n) == count_in_block(p,a,a+n-1)
+      proof_assert count_in_block(q,b,b+n) == count_in_block(q,b,b+n-1)
+    }
+  }
+}

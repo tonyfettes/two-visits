@@ -1,0 +1,316 @@
+#proof_import("int.NumOf")
+fn count(p : (Int) -> Bool, lo : Int, hi : Int) -> Int = "numof"
+
+pub fn free_before(skeleton : FixedArray[Int], day : Int) -> Int {
+  count(i => skeleton[i] < 0, 0, day)
+}
+
+predicate free_index(skeleton : FixedArray[Int], slot : Int, i : Int) {
+  0 <= i && i < skeleton.length() && skeleton[i] < 0 && free_before(skeleton, i) == slot
+}
+
+lemma next_free(skeleton : FixedArray[Int], hi : Int) where {
+  proof_require: 0 <= hi,
+  proof_ensure: free_before(skeleton, hi + 1) == free_before(skeleton, hi) + free_increment(skeleton, hi),
+} {}
+fn free_increment(skeleton : FixedArray[Int], hi : Int) -> Int { if skeleton[hi] < 0 { 1 } else { 0 } }
+
+lemma slot_unique(skeleton : FixedArray[Int], slot : Int, i : Int, j : Int) where {
+  proof_require: free_index(skeleton, slot, i),
+  proof_require: free_index(skeleton, slot, j),
+  proof_ensure: i == j,
+} {
+  if i < j { proof_assert free_before(skeleton, i) < free_before(skeleton, j) }
+  if j < i { proof_assert free_before(skeleton, j) < free_before(skeleton, i) }
+}
+
+pub fn cutoff(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], i : Int) -> Int {
+  capped(rows[i], ds[skeleton[rows[i] - 1]], 2 * rows.length())
+}
+
+fn capped(p : Int, d : Int, last : Int) -> Int {
+  if p + d < last { p + d } else { last }
+}
+
+pub predicate valid_rows(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int]) {
+  ∀ i : Int, 0 <= i && i < rows.length() →
+    (1 <= rows[i] && rows[i] <= 2 * rows.length() &&
+     0 <= skeleton[rows[i]-1] && skeleton[rows[i]-1] < ds.length() &&
+     rows[i] <= ds[skeleton[rows[i]-1]])
+}
+
+predicate matches_cuts(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], hi : Int) {
+  ∀ i : Int, 0 <= i && i < hi → cuts[i] == cutoff(ds, skeleton, rows, i)
+}
+
+pub fn capped_due(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], u : Int, hi : Int) -> Int {
+  count(i => cutoff(ds,skeleton,rows,i) <= u,0,hi)
+}
+
+pub predicate enough_slots(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int]) {
+  ∀ u : Int, 0 <= u && u <= 2 * rows.length() →
+    capped_due(ds,skeleton,rows,u,rows.length()) <= free_before(skeleton, u)
+}
+
+// For a reserved job, the skeleton calendar fixes one occurrence and one
+// row. For a peeled job it fixes both occurrences and no row refers to it.
+pub predicate reserved_once(skeleton : FixedArray[Int], rows : FixedArray[Int], i : Int, job : Int) {
+  0 <= i && i < rows.length() && skeleton[rows[i]-1] == job &&
+  (∀ t : Int, 0 <= t && t < skeleton.length() && skeleton[t] == job → t == rows[i]-1) &&
+  (∀ j : Int, 0 <= j && j < rows.length() && skeleton[rows[j]-1] == job → j == i)
+}
+
+pub predicate peeled_pair(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], job : Int) {
+  job_has_pair(ds, skeleton, job) &&
+  (∀ i : Int, 0 <= i && i < rows.length() → skeleton[rows[i]-1] != job)
+}
+
+pub predicate prepared_job(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], job : Int) {
+  (∃ i : Int, reserved_once(skeleton, rows, i, job)) || peeled_pair(ds, skeleton, rows, job)
+}
+
+pub predicate prepared(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int]) {
+  ds.length() <= 1073741823 && skeleton.length() == 2 * ds.length() && rows.length() <= ds.length() &&
+  valid_rows(ds, skeleton, rows) && free_before(skeleton, skeleton.length()) == rows.length() &&
+  (∀ t : Int, 0 <= t && t < skeleton.length() → skeleton[t] < ds.length()) &&
+  (∀ job : Int, 0 <= job && job < ds.length() → prepared_job(ds, skeleton, rows, job))
+}
+
+fn job_on_day(skeleton : FixedArray[Int], rows : FixedArray[Int], due : FixedArray[Int], day : Int) -> Int {
+  if skeleton[day] < 0 { skeleton[rows[due[free_before(skeleton,day)]]-1] } else { skeleton[day] }
+}
+
+predicate output_prefix(skeleton : FixedArray[Int], rows : FixedArray[Int], due : FixedArray[Int], word : FixedArray[Int], hi : Int) {
+  ∀ day : Int, 0 <= day && day < hi → word[day] == job_on_day(skeleton, rows, due, day)
+}
+
+predicate matching(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int],
+                   cuts : FixedArray[Int], due : FixedArray[Int], word : FixedArray[Int]) {
+  prepared(ds, skeleton, rows) && enough_slots(ds, skeleton, rows) &&
+  word.length() == skeleton.length() && cuts.length() == rows.length() &&
+  matches_cuts(ds, skeleton, rows, cuts, rows.length()) &&
+  @order.positions(cuts, due) && @order.ranked_order(cuts, due, cuts.length()) &&
+  output_prefix(skeleton, rows, due, word, word.length())
+}
+
+lemma in_slots(skeleton : FixedArray[Int], t : Int) where {
+  proof_require: 0 <= t,
+  proof_require: t < skeleton.length(),
+  proof_require: skeleton[t] < 0,
+  proof_ensure: 0 <= free_before(skeleton,t),
+  proof_ensure: free_before(skeleton,t) < free_before(skeleton,skeleton.length()),
+} {}
+
+lemma timeliness(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], i : Int, t : Int) where {
+  proof_require: prepared(ds, skeleton, rows),
+  proof_require: enough_slots(ds, skeleton, rows),
+  proof_require: cuts.length() == rows.length(),
+  proof_require: matches_cuts(ds, skeleton, rows, cuts, rows.length()),
+  proof_require: 0 <= i,
+  proof_require: i < rows.length(),
+  proof_require: free_index(skeleton, @order.rank(cuts, i), t),
+  proof_ensure: t + 1 <= cuts[i],
+} {
+  proof_assert 0 <= cuts[i] && cuts[i] <= 2 * rows.length()
+  proof_assert @order.rank(cuts,i) < @order.count_below(cuts,cuts[i]+1,cuts.length())
+  proof_assert ∀ j : Int, 0 <= j && j < cuts.length() →
+    (cuts[j] < cuts[i]+1) == (cutoff(ds,skeleton,rows,j) <= cuts[i])
+  compare_due_counts(ds,skeleton,rows,cuts,cuts[i],rows.length())
+  proof_assert @order.count_below(cuts,cuts[i]+1,cuts.length()) == capped_due(ds,skeleton,rows,cuts[i],rows.length())
+  proof_assert capped_due(ds,skeleton,rows,cuts[i],rows.length()) <= free_before(skeleton,cuts[i])
+  proof_assert @order.rank(cuts,i) < free_before(skeleton,cuts[i])
+  if cuts[i] <= t { proof_assert free_before(skeleton,cuts[i]) <= free_before(skeleton,t) }
+}
+
+lemma placed_word(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], due : FixedArray[Int], word : FixedArray[Int], t : Int) where {
+  proof_require: matching(ds,skeleton,rows,cuts,due,word),
+  proof_require: 0 <= t,
+  proof_require: t < word.length(),
+  proof_ensure: 0 <= word[t],
+  proof_ensure: word[t] < ds.length(),
+} {
+  if skeleton[t] < 0 {
+    in_slots(skeleton,t)
+    proof_assert 0 <= due[free_before(skeleton,t)] && due[free_before(skeleton,t)] < rows.length()
+  }
+}
+
+lemma at_reserved_job(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], due : FixedArray[Int], word : FixedArray[Int], i : Int, job : Int, t : Int, x : Int) where {
+  proof_require: matching(ds,skeleton,rows,cuts,due,word),
+  proof_require: reserved_once(skeleton,rows,i,job),
+  proof_require: free_index(skeleton,@order.rank(cuts,i),t),
+  proof_require: 0 <= x,
+  proof_require: x < word.length(),
+  proof_require: word[x] == job,
+  proof_ensure: is_visit(x,rows[i],t+1),
+} {
+  if skeleton[x] < 0 {
+    in_slots(skeleton,x)
+    proof_assert 0 <= due[free_before(skeleton,x)] && due[free_before(skeleton,x)] < rows.length()
+    proof_assert i == due[free_before(skeleton,x)]
+    proof_assert @order.rank(cuts,i) == free_before(skeleton,x)
+    proof_assert free_index(skeleton,@order.rank(cuts,i),x)
+    if x < t { proof_assert free_before(skeleton,x) < free_before(skeleton,t) }
+    if t < x { proof_assert free_before(skeleton,t) < free_before(skeleton,x) }
+  }
+}
+
+lemma matched_pair(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], due : FixedArray[Int], word : FixedArray[Int], i : Int, job : Int, t : Int) where {
+  proof_require: matching(ds,skeleton,rows,cuts,due,word),
+  proof_require: reserved_once(skeleton,rows,i,job),
+  proof_require: free_index(skeleton,@order.rank(cuts,i),t),
+  proof_ensure: job_has_pair(ds,word,job),
+} {
+  timeliness(ds,skeleton,rows,cuts,i,t)
+  proof_assert word[t] == job
+  proof_assert word[rows[i]-1] == job
+  proof_assert t+1 != rows[i]
+  proof_assert ∀ x : Int, 0 <= x && x < word.length() && word[x] == job → is_visit(x,rows[i],t+1)
+  if rows[i] < t+1 {
+    proof_assert has_pair(ds,word,job,rows[i],t+1)
+  } else {
+    proof_assert has_pair(ds,word,job,t+1,rows[i])
+  }
+}
+
+// The search is ghost code. At its last free day we can supply an explicit
+// witness to matched_pair without asking the solver to choose an existential.
+lemma pair_from_slot(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], due : FixedArray[Int], word : FixedArray[Int], i : Int, job : Int, hi : Int) where {
+  proof_decrease: hi,
+  proof_require: matching(ds,skeleton,rows,cuts,due,word),
+  proof_require: reserved_once(skeleton,rows,i,job),
+  proof_require: 0 <= hi,
+  proof_require: hi <= skeleton.length(),
+  proof_require: 0 <= @order.rank(cuts,i),
+  proof_require: @order.rank(cuts,i) < free_before(skeleton,hi),
+  proof_ensure: job_has_pair(ds,word,job),
+} {
+  if hi > 0 {
+    next_free(skeleton,hi-1)
+    if @order.rank(cuts,i) < free_before(skeleton,hi-1) {
+      pair_from_slot(ds,skeleton,rows,cuts,due,word,i,job,hi-1)
+    } else {
+      proof_assert free_index(skeleton,@order.rank(cuts,i),hi-1)
+      matched_pair(ds,skeleton,rows,cuts,due,word,i,job,hi-1)
+    }
+  }
+}
+
+lemma complete_reserved(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], due : FixedArray[Int], word : FixedArray[Int], i : Int, job : Int) where {
+  proof_require: matching(ds,skeleton,rows,cuts,due,word),
+  proof_require: reserved_once(skeleton,rows,i,job),
+  proof_ensure: job_has_pair(ds,word,job),
+} {
+  proof_assert 0 <= @order.rank(cuts,i) && @order.rank(cuts,i) < rows.length()
+  pair_from_slot(ds,skeleton,rows,cuts,due,word,i,job,skeleton.length())
+}
+
+lemma peeled_id(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], due : FixedArray[Int], word : FixedArray[Int], job : Int, t : Int) where {
+  proof_require: matching(ds,skeleton,rows,cuts,due,word),
+  proof_require: peeled_pair(ds,skeleton,rows,job),
+  proof_require: 0 <= job,
+  proof_require: 0 <= t,
+  proof_require: t < word.length(),
+  proof_ensure: (skeleton[t] == job) == (word[t] == job),
+} {
+  if skeleton[t] < 0 {
+    in_slots(skeleton,t)
+    proof_assert 0 <= due[free_before(skeleton,t)] && due[free_before(skeleton,t)] < rows.length()
+    proof_assert word[t] != job
+  }
+}
+
+lemma complete_peeled(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], due : FixedArray[Int], word : FixedArray[Int], job : Int, a : Int, b : Int) where {
+  proof_require: matching(ds,skeleton,rows,cuts,due,word),
+  proof_require: peeled_pair(ds,skeleton,rows,job),
+  proof_require: 0 <= job,
+  proof_require: has_pair(ds,skeleton,job,a,b),
+  proof_ensure: job_has_pair(ds,word,job),
+} {
+  proof_assert ∀ t : Int, 0 <= t && t < word.length() → (skeleton[t] == job) == (word[t] == job)
+  proof_assert has_pair(ds,word,job,a,b)
+}
+
+predicate reserved_in(skeleton : FixedArray[Int], rows : FixedArray[Int], job : Int, hi : Int) {
+  ∃ i : Int, 0 <= i && i < hi && reserved_once(skeleton,rows,i,job)
+}
+
+lemma complete_reserved_in(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], due : FixedArray[Int], word : FixedArray[Int], job : Int, hi : Int) where {
+  proof_decrease: hi,
+  proof_require: matching(ds,skeleton,rows,cuts,due,word),
+  proof_require: 0 <= hi,
+  proof_require: reserved_in(skeleton,rows,job,hi),
+  proof_ensure: job_has_pair(ds,word,job),
+} {
+  if hi > 0 {
+    if reserved_once(skeleton,rows,hi-1,job) {
+      complete_reserved(ds,skeleton,rows,cuts,due,word,hi-1,job)
+    } else {
+      proof_assert reserved_in(skeleton,rows,job,hi-1)
+      complete_reserved_in(ds,skeleton,rows,cuts,due,word,job,hi-1)
+    }
+  }
+}
+
+lemma complete_job(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], due : FixedArray[Int], word : FixedArray[Int], job : Int) where {
+  proof_require: matching(ds,skeleton,rows,cuts,due,word),
+  proof_require: 0 <= job,
+  proof_require: job < ds.length(),
+  proof_ensure: job_has_pair(ds,word,job),
+} {
+  proof_assert prepared_job(ds,skeleton,rows,job)
+  if peeled_pair(ds,skeleton,rows,job) {
+    proof_assert ∀ a : Int, ∀ b : Int, has_pair(ds,skeleton,job,a,b) → job_has_pair(ds,word,job)
+    proof_assert ∃ a : Int, ∃ b : Int, has_pair(ds,skeleton,job,a,b)
+    proof_assert job_has_pair(ds,word,job)
+  } else {
+    proof_assert reserved_in(skeleton,rows,job,rows.length())
+    complete_reserved_in(ds,skeleton,rows,cuts,due,word,job,rows.length())
+  }
+}
+
+lemma compare_due_counts(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], u : Int, hi : Int) where {
+  proof_decrease: hi,
+  proof_require: matches_cuts(ds,skeleton,rows,cuts,rows.length()),
+  proof_require: 0 <= hi,
+  proof_require: hi <= rows.length(),
+  proof_ensure: @order.count_below(cuts,u+1,hi) == capped_due(ds,skeleton,rows,u,hi),
+} {
+  if hi > 0 {
+    compare_due_counts(ds,skeleton,rows,cuts,u,hi-1)
+    if cuts[hi-1] <= u {
+      proof_assert @order.count_below(cuts,u+1,hi) == @order.count_below(cuts,u+1,hi-1)+1
+      proof_assert capped_due(ds,skeleton,rows,u,hi) == capped_due(ds,skeleton,rows,u,hi-1)+1
+    } else {
+      proof_assert @order.count_below(cuts,u+1,hi) == @order.count_below(cuts,u+1,hi-1)
+      proof_assert capped_due(ds,skeleton,rows,u,hi) == capped_due(ds,skeleton,rows,u,hi-1)
+    }
+  }
+}
+
+lemma append_output(skeleton : FixedArray[Int], rows : FixedArray[Int], due : FixedArray[Int], word : FixedArray[Int], day : Int) where {
+  proof_require: output_prefix(skeleton,rows,due,word,day),
+  proof_require: word[day] == job_on_day(skeleton,rows,due,day),
+  proof_ensure: output_prefix(skeleton,rows,due,word,day+1),
+} {}
+
+lemma bounded_cut_at(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int], i : Int) where {
+  proof_require: valid_rows(ds,skeleton,rows),
+  proof_require: matches_cuts(ds,skeleton,rows,cuts,rows.length()),
+  proof_require: 0 <= i,
+  proof_require: i < rows.length(),
+  proof_ensure: 0 <= cuts[i],
+  proof_ensure: cuts[i] <= 2*rows.length(),
+} {
+  proof_assert cuts[i] == cutoff(ds,skeleton,rows,i)
+  proof_assert 1 <= rows[i] && rows[i] <= ds[skeleton[rows[i]-1]]
+}
+
+lemma bounded_cutoffs(ds : FixedArray[Int], skeleton : FixedArray[Int], rows : FixedArray[Int], cuts : FixedArray[Int]) where {
+  proof_require: valid_rows(ds,skeleton,rows),
+  proof_require: matches_cuts(ds,skeleton,rows,cuts,rows.length()),
+  proof_require: cuts.length() == rows.length(),
+  proof_ensure: @order.bounded_keys(cuts,2*rows.length()),
+} {
+  proof_assert ∀ i : Int, 0 <= i && i < rows.length() → 0 <= cuts[i] && cuts[i] <= 2*rows.length()
+}

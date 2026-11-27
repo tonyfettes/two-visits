@@ -1,0 +1,77 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tonyfettes/2-visits/internal/heavy/geometry"
+
+// Values
+pub fn active_gap(FixedArray[Int32], Int32, Int32, Int32, Int32, Int32) -> Unit
+
+pub fn admissible(FixedArray[Int32], Int32, Int32) -> Bool
+
+pub fn allowed_if_large(FixedArray[Int32], Int32, Int32, Int32, Int32, Int32) -> Unit
+
+pub fn available_steps(FixedArray[Int32], Int32, Int32, Int32, Int32, Int32) -> Bool
+
+pub fn ceil_value(Int32, Int32, Int32) -> Unit
+
+pub fn classified(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Bool
+
+pub fn classified_prefix(FixedArray[Int32], Int32, Int32, Int32, Int32, Int32) -> Bool
+
+pub fn desired_rank(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Int32
+
+pub fn distinct(FixedArray[Int32], Int32) -> Bool
+
+pub fn endpoint(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Int32
+
+pub fn exact_weight(Int32, Int32, Int32) -> Unit
+
+pub fn extend_placed(FixedArray[Int32], Int32, Int32, Int32, Int32, FixedArray[Int32], Int32) -> Unit
+
+pub fn fit_next_rank(FixedArray[Int32], Int32, FixedArray[Int32], Int32, Int32) -> Unit
+
+pub fn fits(FixedArray[Int32], Int32, FixedArray[Int32], Int32) -> Bool
+
+pub fn follows_previous(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Bool
+
+pub fn gap_budget(FixedArray[Int32], Int32, Int32, Int32) -> Int32
+
+pub fn gap_sum(FixedArray[Int32], Int32, Int32) -> Int32
+
+pub fn increasing(FixedArray[Int32], Int32) -> Bool
+
+pub fn large_at(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Bool
+
+pub fn large_positions(FixedArray[Int32], Int32, FixedArray[Int32], Int32, Int32, Int32, Int32) -> Bool
+
+pub fn nonnegative_gaps(FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn placed(FixedArray[Int32], Int32, Int32, Int32, Int32, FixedArray[Int32], Int32) -> Bool
+
+pub fn positive_weight(FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn prefix_amount(FixedArray[Int32], Int32, Int32, Int32) -> Bool
+
+pub fn prefix_write(FixedArray[Int32], Int32, Int32, Int32, Int32, FixedArray[Int32], Int32, Int32) -> Unit
+
+pub fn preserve_selected(FixedArray[Int32], Int32, Int32, Int32, Int32, FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn remaining_small(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Bool
+
+pub fn small_suffix(FixedArray[Int32], Int32, Int32, Int32, Int32, Int32) -> Unit
+
+pub fn step_allowed(FixedArray[Int32], Int32, Int32, Int32, Int32, Int32) -> Bool
+
+pub fn store(FixedArray[Int32], Int32, Int32) -> FixedArray[Int32]
+
+pub fn sum_steps(FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn weight(FixedArray[Int32], Int32, Int32) -> Int32
+
+pub fn weights(FixedArray[Int32], Int32, Int32) -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

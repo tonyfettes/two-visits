@@ -1,0 +1,7 @@
+import {
+  "tonyfettes/2-visits/internal/budget/model",
+  "tonyfettes/2-visits/internal/runs",
+  "tonyfettes/2-visits/internal/eligibility",
+}
+
+proof_enabled = true

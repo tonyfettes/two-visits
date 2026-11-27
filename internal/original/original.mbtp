@@ -1,0 +1,67 @@
+// Transport the scheduler's guarantee through normalization to the caller's
+// original arbitrary-precision deadlines.
+predicate meets_original_deadline(d : @natural.Nat, word : FixedArray[Int], j : Int) {
+  ∃ a : Int, ∃ b : Int, @edf.visits_meet_deadline(@natural.value(d), word, j, a, b)
+}
+
+pub predicate legal_for_input(raw : FixedArray[@natural.Nat], word : FixedArray[Int]) {
+  word.length() == 2 * raw.length() && @edf.ids_in_range(word, raw.length()) &&
+  original_prefix(raw,word,raw.length())
+}
+
+lemma lift_pair(ds : FixedArray[Int], d : @natural.Nat, word : FixedArray[Int], j : Int, a : Int, b : Int) where {
+  proof_require: ds[j] <= @natural.value(d),
+  proof_require: @edf.has_pair(ds,word,j,a,b),
+  proof_ensure: meets_original_deadline(d,word,j),
+} {
+  proof_assert @edf.legal_pair(@natural.value(d),a,b)
+  proof_assert @edf.visits_meet_deadline(@natural.value(d),word,j,a,b)
+}
+
+lemma restore_deadline(ds : FixedArray[Int], d : @natural.Nat, word : FixedArray[Int], j : Int) where {
+  proof_require: ds[j] <= @natural.value(d),
+  proof_require: @edf.job_has_pair(ds, word, j),
+  proof_ensure: meets_original_deadline(d, word, j),
+} {
+  proof_assert ∀ a : Int, ∀ b : Int, @edf.has_pair(ds,word,j,a,b) → meets_original_deadline(d,word,j)
+  proof_assert ∃ a : Int, ∃ b : Int, @edf.has_pair(ds,word,j,a,b)
+}
+
+predicate original_prefix(raw : FixedArray[@natural.Nat], word : FixedArray[Int], hi : Int) {
+  ∀ j : Int, 0 <= j && j < hi → meets_original_deadline(raw[j],word,j)
+}
+
+lemma include_job(raw : FixedArray[@natural.Nat], word : FixedArray[Int], j : Int) where {
+  proof_require: 0 <= j,
+  proof_require: original_prefix(raw,word,j),
+  proof_require: meets_original_deadline(raw[j],word,j),
+  proof_ensure: original_prefix(raw,word,j+1),
+} {}
+
+lemma restore_prefix(raw : FixedArray[@natural.Nat], ds : FixedArray[Int], word : FixedArray[Int], hi : Int) where {
+  proof_decrease: hi,
+  proof_require: ds.length() == raw.length(),
+  proof_require: @density.validated_prefix(raw,ds,2*raw.length(),raw.length()),
+  proof_require: @edf.legal_calendar(ds,word),
+  proof_require: 0 <= hi,
+  proof_require: hi <= raw.length(),
+  proof_ensure: original_prefix(raw,word,hi),
+} {
+  if hi > 0 {
+    restore_prefix(raw,ds,word,hi-1)
+    proof_assert ds[hi-1] <= @natural.value(raw[hi-1])
+    @edf.establish_job(ds,word,hi-1)
+    restore_deadline(ds,raw[hi-1],word,hi-1)
+    include_job(raw,word,hi-1)
+  }
+}
+
+lemma transport(raw : FixedArray[@natural.Nat], ds : FixedArray[Int], word : FixedArray[Int]) where {
+  proof_require: ds.length() == raw.length(),
+  proof_require: @density.validated_prefix(raw,ds,2*raw.length(),raw.length()),
+  proof_require: @edf.legal_calendar(ds, word),
+  proof_ensure: legal_for_input(raw, word),
+} {
+  restore_prefix(raw,ds,word,raw.length())
+}
+

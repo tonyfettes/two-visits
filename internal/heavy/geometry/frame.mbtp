@@ -1,0 +1,64 @@
+// Why3's functional array update names the post-state of one FixedArray write.
+#proof_import("array.Array")
+pub fn store(ranks : FixedArray[Int], i : Int, v : Int) -> FixedArray[Int] = "([<-])"
+
+predicate same_prefix(a : FixedArray[Int], b : FixedArray[Int], n : Int) {
+  ∀ j : Int, 0 <= j && j < n → a[j] == b[j]
+}
+
+lemma store_preserves_prefix(a : FixedArray[Int], i : Int, v : Int, n : Int) where {
+  proof_require: n <= i,
+  proof_ensure: same_prefix(a,store(a,i,v),n),
+} {}
+
+lemma rank_frame(ds : FixedArray[Int], last : Int, k : Int, w : Int, b : Int,
+                 ranks : FixedArray[Int], n : Int, i : Int, v : Int) where {
+  proof_require: placed(ds,last,k,w,b,ranks,n),
+  proof_require: n <= i,
+  proof_ensure: placed(ds,last,k,w,b,store(ranks,i,v),n),
+} {
+  store_preserves_prefix(ranks,i,v,n)
+}
+
+pub lemma prefix_write(ds : FixedArray[Int], last : Int, k : Int, w : Int, b : Int,
+                       ranks : FixedArray[Int], i : Int, v : Int) where {
+  proof_require: 0 <= i,
+  proof_require: i < ds.length(),
+  proof_require: ds.length() == ranks.length(),
+  proof_require: placed(ds,last,k,w,b,ranks,i),
+  proof_require: step_allowed(ds,last,k,w,b,i),
+  proof_require: v == desired_rank(ds,last,k,b,i),
+  proof_require: 1 <= v,
+  proof_require: v <= ds.length(),
+  proof_require: last - ds.length() + v <= ds[i],
+  proof_ensure: placed(ds,last,k,w,b,store(ranks,i,v),i+1),
+} {
+  rank_frame(ds,last,k,w,b,ranks,i,i,v)
+  proof_assert store(ranks,i,v)[i] == v
+  proof_assert store(ranks,i,v).length() == ranks.length()
+}
+
+pub lemma preserve_selected(ds : FixedArray[Int], last : Int, k : Int, w : Int, b : Int,
+                            ranks : FixedArray[Int], n : Int, i : Int, v : Int) where {
+  proof_require: increasing(ranks,n),
+  proof_require: large_positions(ds,last,ranks,k,w,b,n),
+  proof_require: n <= i,
+  proof_ensure: increasing(store(ranks,i,v),n),
+  proof_ensure: large_positions(ds,last,store(ranks,i,v),k,w,b,n),
+} {
+  store_preserves_prefix(ranks,i,v,n)
+}
+
+/// Setting an unused rank keeps earlier eligible visits and adds the new visit.
+pub lemma fit_next_rank(ds : FixedArray[Int], last : Int, ranks : FixedArray[Int], n : Int, v : Int) where {
+  proof_require: 0 <= n,
+  proof_require: n < ds.length(),
+  proof_require: fits(ds,last,ranks,n),
+  proof_require: 1 <= v,
+  proof_require: v <= ds.length(),
+  proof_require: last - ds.length() + v <= ds[n],
+  proof_ensure: fits(ds,last,store(ranks,n,v),n+1),
+} {
+  store_preserves_prefix(ranks,n,v,n)
+  proof_assert store(ranks,n,v)[n] == v
+}

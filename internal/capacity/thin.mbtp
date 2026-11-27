@@ -1,0 +1,96 @@
+pub predicate eligible_thin(h : Int, m : Int, d : (Int) -> Int) {
+  ∀ i : Int, 0 <= i && i < m → h + i + 1 <= d(i)
+}
+
+// The consecutive block occupies days h+1,...,h+m.
+pub fn reserved_count(h : Int, m : Int, u : Int) -> Int {
+  if u <= h { 0 } else { if u < h + m { u - h } else { m } }
+}
+
+pub lemma consecutive_count(h : Int, m : Int, u : Int) where {
+  proof_require: 0 <= m,
+  proof_ensure: count_if(i => h + i + 1 <= u, 0, m) == reserved_count(h, m, u),
+} {
+  if h < u && u < h + m {
+    proof_assert count_if(i => h + i + 1 <= u, 0, u - h) == u - h
+    proof_assert count_if(i => h + i + 1 <= u, u - h, m) == 0
+  }
+}
+
+lemma row_share(h : Int, m : Int, u : Int) where {
+  proof_require: 0 <= h,
+  proof_require: 0 < m,
+  proof_require: 0 <= u,
+  proof_ensure: reserved_count(h, m, u) * (h + m) <= m * u,
+} {
+  if u <= h { proof_assert 0 <= m * u } else {
+    if u < h + m {
+      proof_assert 0 <= h * (h + m - u)
+    } else {
+      proof_assert m * (h + m) <= m * u
+    }
+  }
+}
+
+pub fn cutoff_count(day : (Int) -> Int, deadline : (Int) -> Int, m : Int, u : Int) -> Int {
+  count_if(i => day(i) + deadline(i) <= u, 0, m)
+}
+
+lemma thin_count(h : Int, m : Int, d : (Int) -> Int, u : Int) where {
+  proof_require: 0 < m,
+  proof_require: 0 <= h,
+  proof_require: eligible_thin(h, m, d),
+  proof_ensure: cutoff_count(i => h + i + 1, d, m, u) <= reserved_count(h, m, u / 2),
+} {
+  consecutive_count(h,m,u/2)
+  proof_assert ∀ i : Int, 0 <= i && i < m && h+i+1+d(i) <= u → h+i+1 <= u / 2
+  proof_assert cutoff_count(i => h + i + 1, d, m, u) <= count_if(i => h+i+1 <= u / 2, 0, m)
+}
+
+lemma thin_share(h : Int, m : Int, c : Int, u : Int) where {
+  proof_require: 0 < m,
+  proof_require: m <= h,
+  proof_require: 0 <= u,
+  proof_require: 0 <= c,
+  proof_require: c <= reserved_count(h, m, u / 2),
+  proof_ensure: (reserved_count(h, m, u) + c) * (h + m) <= m * u,
+} {
+  if c == 0 { row_share(h, m, u) } else {
+    proof_assert c <= m
+    proof_assert h + c <= u / 2
+    proof_assert 2 * (h + c) <= u
+    proof_assert 0 <= (m - c) * (h - m)
+    proof_assert (m + c) * (h + m) <= m * (2 * (h + c))
+    proof_assert m * (2 * (h + c)) <= m * u
+  }
+}
+
+lemma scale_share(c : Int, last : Int, m : Int, den : Int, w : Int, u : Int) where {
+  proof_require: 0 < last,
+  proof_require: 0 < den,
+  proof_require: 0 <= u,
+  proof_require: c * last <= m * u,
+  proof_require: m * den <= last * w,
+  proof_ensure: c * den <= w * u,
+} {
+  proof_assert (c * last) * den <= (m * u) * den
+  proof_assert (m * den) * u <= (last * w) * u
+  proof_assert (c * den) * last <= (w * u) * last
+}
+
+pub lemma thin_capacity(h : Int, m : Int, d : (Int) -> Int, den : Int, w : Int, u : Int, c : Int, a : Int) where {
+  proof_require: 0 < m,
+  proof_require: m <= h,
+  proof_require: 0 < den,
+  proof_require: m * den <= (h + m) * w,
+  proof_require: 0 <= u,
+  proof_require: eligible_thin(h, m, d),
+  proof_require: c == cutoff_count(i => h+i+1,d,m,u),
+  proof_require: a == reserved_count(h,m,u),
+  proof_ensure: (a+c)*den <= w*u,
+} {
+  thin_count(h, m, d, u)
+  proof_assert 0 <= cutoff_count(i => h+i+1, d, m, u)
+  thin_share(h,m,c,u)
+  scale_share(a+c,h+m,m,den,w,u)
+}

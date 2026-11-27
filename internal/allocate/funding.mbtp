@@ -1,0 +1,42 @@
+// The caller holds these witnesses while the scale and selected run are in scope.
+lemma finance_rows(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int], den : Int, start : Int, stop : Int) where {
+  proof_require: @runs.planning_input(keys,order,rows,den),
+  proof_require: @runs.found_run(rows,start,stop),
+  proof_require: @runs.unique_choice(rows,start,stop),
+  proof_require: @layout.same_outside(row_jobs,order,start,stop),
+  proof_require: row_jobs.length() == rows.length(),
+  proof_require: @budget.heavy_share(keys,row_jobs,rows,order,den,start,stop),
+  proof_ensure: @budget.funded_layout(keys,row_jobs,rows,order,den,start,stop),
+} {
+  @budget.establish_funding(keys,row_jobs,rows,order,den,start,stop)
+}
+
+lemma classify_copy(keys : FixedArray[Int], order : FixedArray[Int], rows : FixedArray[Int], ds : FixedArray[Int], den : Int, lo : Int, hi : Int) where {
+  proof_require: @runs.planning_input(keys,order,rows,den),
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_require: ds.length() == hi-lo,
+  proof_require: @scatter.copies_slice(keys,order,ds,lo,hi-lo),
+  proof_ensure: @layout.admitted_slice(keys,order,rows,ds,den,lo,hi),
+} {
+  proof_assert @layout.copies_slice(keys,order,ds,lo,ds.length())
+  @layout.establish_slice_admissibility(keys,order,rows,ds,den,lo,hi)
+}
+
+lemma fund_scatter(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int], ds : FixedArray[Int], a : @heavy.Assignment, den : Int, lo : Int, hi : Int) where {
+  proof_require: @runs.planning_input(keys,order,rows,den),
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_require: ds.length() == hi-lo,
+  proof_require: @layout.copies_slice(keys,order,ds,lo,hi-lo),
+  proof_require: @heavy.admissible(ds,rows[hi-1],den),
+  proof_require: @heavy.assignment_valid(ds,rows[hi-1],den,a),
+  proof_require: @layout.scattered(row_jobs,order,a.ranks,lo,hi-lo),
+  proof_ensure: @share.scatter_funded(keys,row_jobs,rows,order,ds,a,den,lo,hi),
+  proof_ensure: @budget.heavy_share(keys,row_jobs,rows,order,den,lo,hi),
+} {
+  @share.establish_funding(keys,row_jobs,rows,order,ds,a,den,lo,hi)
+}
+
+lemma fund_empty_run(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int], den : Int) where {
+  proof_require: 0 < den,
+  proof_ensure: @budget.heavy_share(keys,row_jobs,rows,order,den,0,0),
+} {}

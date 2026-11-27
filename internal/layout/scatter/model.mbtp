@@ -1,0 +1,53 @@
+pub predicate copies_slice(keys : FixedArray[Int], jobs : FixedArray[Int], ds : FixedArray[Int], start : Int, hi : Int) {
+  ∀ j : Int, 0 <= j && j < hi → ds[j] == keys[jobs[start+j]]
+}
+
+pub predicate identity_slice(row_jobs : FixedArray[Int], jobs : FixedArray[Int], n : Int) {
+  ∀ i : Int, 0 <= i && i < n → row_jobs[i] == jobs[i]
+}
+
+predicate outside_span(lo : Int, hi : Int, j : Int) { j < lo || hi <= j }
+
+pub predicate same_outside(row_jobs : FixedArray[Int], jobs : FixedArray[Int], lo : Int, hi : Int) {
+  ∀ j : Int, 0 <= j && j < row_jobs.length() && outside_span(lo,hi,j) → row_jobs[j] == jobs[j]
+}
+
+pub predicate scattered(row_jobs : FixedArray[Int], jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int, n : Int) {
+  ∀ i : Int, 0 <= i && i < n → row_jobs[lo+ranks[i]-1] == jobs[lo+i]
+}
+
+pub fn destination(lo : Int, ranks : FixedArray[Int], j : Int) -> Int {
+  if lo <= j && j < lo + ranks.length() { lo + ranks[j-lo] - 1 } else { j }
+}
+
+pub predicate rank_table(ranks : FixedArray[Int]) {
+  (∀ i : Int, 0 <= i && i < ranks.length() → (0 < ranks[i] && ranks[i] <= ranks.length())) &&
+  (∀ i : Int, ∀ j : Int, 0 <= i && i < j && j < ranks.length() → ranks[i] != ranks[j])
+}
+
+pub predicate relocated(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int) {
+  ∀ j : Int, 0 <= j && j < row_jobs.length() → row_jobs[destination(lo,ranks,j)] == jobs[j]
+}
+
+pub predicate comes_from(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int, d : Int) {
+  ∃ j : Int, 0 <= j && j < row_jobs.length() && destination(lo,ranks,j) == d && row_jobs[d] == jobs[j]
+}
+
+pub predicate valid_indices(keys : FixedArray[Int], jobs : FixedArray[Int], n : Int) {
+  ∀ i : Int, 0 <= i && i < n → 0 <= jobs[i] && jobs[i] < keys.length()
+}
+
+lemma relocated_at(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int, hi : Int, j : Int) where {
+  proof_require: scattered(row_jobs,jobs,ranks,lo,hi-lo),
+  proof_require: same_outside(row_jobs,jobs,lo,hi),
+  proof_require: hi-lo == ranks.length(),
+  proof_require: 0 <= j,
+  proof_require: j < row_jobs.length(),
+  proof_ensure: row_jobs[destination(lo,ranks,j)] == jobs[j],
+} {
+  if lo <= j && j < hi {
+    proof_assert 0 <= j-lo && j-lo < ranks.length()
+    proof_assert row_jobs[lo+ranks[j-lo]-1] == jobs[lo+(j-lo)]
+  }
+}
+

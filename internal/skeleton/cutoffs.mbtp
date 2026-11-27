@@ -1,0 +1,70 @@
+// Below the horizon, clipping preserves every threshold comparison.
+pub fn raw_due(ds : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], u : Int, hi : Int) -> Int {
+  @demand.row_due_count(ds,row_jobs,rows,0,hi,u)
+}
+
+pub predicate sufficient(ds : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int]) {
+  ∀ u : Int, 0 <= u && u < 2*rows.length() →
+    reserved_before(rows,u) + raw_due(ds,row_jobs,rows,u,rows.length()) <= u
+}
+
+lemma cutoff_at(ds : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], sk : FixedArray[Int], u : Int, i : Int) where {
+  proof_require: same_reservations(sk,rows,row_jobs),
+  proof_require: u < 2*rows.length(),
+  proof_require: 0 <= i,
+  proof_require: i < rows.length(),
+  proof_ensure: (@edf.cutoff(ds,sk,rows,i) <= u) == (rows[i]+ds[row_jobs[i]] <= u),
+} {
+  proof_assert sk[rows[i]-1] == row_jobs[i]
+}
+
+lemma capped_below_horizon(ds : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], sk : FixedArray[Int], u : Int, hi : Int) where {
+  proof_decrease: hi,
+  proof_require: same_reservations(sk,rows,row_jobs),
+  proof_require: 0 <= hi,
+  proof_require: hi <= rows.length(),
+  proof_require: u < 2*rows.length(),
+  proof_ensure: @edf.capped_due(ds,sk,rows,u,hi) == raw_due(ds,row_jobs,rows,u,hi),
+} {
+  if hi > 0 {
+    capped_below_horizon(ds,row_jobs,rows,sk,u,hi-1)
+    cutoff_at(ds,row_jobs,rows,sk,u,hi-1)
+    @demand.extend_due(ds,row_jobs,rows,0,hi,u)
+    proof_assert @demand.row_due(ds,row_jobs,rows,u,hi-1) == (@edf.cutoff(ds,sk,rows,hi-1) <= u)
+    if @edf.cutoff(ds,sk,rows,hi-1) <= u {
+      proof_assert @edf.capped_due(ds,sk,rows,u,hi) == @edf.capped_due(ds,sk,rows,u,hi-1)+1
+      proof_assert raw_due(ds,row_jobs,rows,u,hi) == raw_due(ds,row_jobs,rows,u,hi-1)+1
+    } else {
+      proof_assert @edf.capped_due(ds,sk,rows,u,hi) == @edf.capped_due(ds,sk,rows,u,hi-1)
+      proof_assert raw_due(ds,row_jobs,rows,u,hi) == raw_due(ds,row_jobs,rows,u,hi-1)
+    }
+  }
+}
+
+lemma enough_on_day(ds : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], sk : FixedArray[Int], u : Int) where {
+  proof_require: increasing_rows(rows),
+  proof_require: same_reservations(sk,rows,row_jobs),
+  proof_require: counts_slots(sk,rows),
+  proof_require: sufficient(ds,row_jobs,rows),
+  proof_require: 0 <= u,
+  proof_require: u <= 2*rows.length(),
+  proof_ensure: @edf.capped_due(ds,sk,rows,u,rows.length()) <= @edf.free_before(sk,u),
+} {
+  if u < 2*rows.length() {
+    capped_below_horizon(ds,row_jobs,rows,sk,u,rows.length())
+  } else {
+    after_core(rows,u)
+    proof_assert @edf.capped_due(ds,sk,rows,u,rows.length()) <= rows.length()
+  }
+}
+
+pub lemma enough_slots(ds : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], sk : FixedArray[Int]) where {
+  proof_require: increasing_rows(rows),
+  proof_require: same_reservations(sk,rows,row_jobs),
+  proof_require: counts_slots(sk,rows),
+  proof_require: sufficient(ds,row_jobs,rows),
+  proof_ensure: @edf.enough_slots(ds,sk,rows),
+} {
+  proof_assert ∀ u : Int, 0 <= u && u <= 2*rows.length() →
+    @edf.capped_due(ds,sk,rows,u,rows.length()) <= @edf.free_before(sk,u)
+}

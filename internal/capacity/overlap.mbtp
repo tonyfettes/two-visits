@@ -1,0 +1,73 @@
+// A large gap assigned to endpoint e advances a cutoff on [e - gap, e).
+#proof_import("int.NumOf")
+pub fn count_if(p : (Int) -> Bool, lo : Int, hi : Int) -> Int = "numof"
+
+predicate spaced(active : (Int) -> Bool, k : Int, lo : Int, hi : Int) {
+  ∀ i : Int, ∀ j : Int, lo <= i && i + k <= j && j < hi && active(i) → !active(j)
+}
+
+// At any date all covering intervals lie within k indices of the first
+// covering one. This version also works when there is no covering interval.
+pub fn span(lo : Int, hi : Int) -> Int { hi - lo }
+
+lemma overlap_bound(active : (Int) -> Bool, k : Int, lo : Int, hi : Int) where {
+  proof_decrease: span(lo, hi),
+  proof_require: 0 < k,
+  proof_require: lo <= hi,
+  proof_require: spaced(active, k, lo, hi),
+  proof_ensure: count_if(active, lo, hi) <= k,
+} {
+  if hi - lo > k {
+    if active(lo) {
+      proof_assert ∀ j : Int, lo + k <= j && j < hi → !active(j)
+      proof_assert count_if(active, lo + k, hi) == 0
+      proof_assert count_if(active, lo, hi) == count_if(active, lo, lo + k) + count_if(active, lo + k, hi)
+    } else {
+      overlap_bound(active, k, lo + 1, hi)
+      proof_assert count_if(active, lo, hi) == count_if(active, lo + 1, hi)
+    }
+  }
+}
+
+predicate raw_active(endpoint : (Int) -> Int, gap : (Int) -> Int, i : Int, v : Int) {
+  endpoint(i) - gap(i) <= v && v < endpoint(i)
+}
+
+pub predicate apart_at(endpoint : (Int) -> Int, gap : (Int) -> Int, i : Int, j : Int) {
+  endpoint(i) <= endpoint(j)-gap(j)
+}
+predicate separated(endpoint : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int) {
+  ∀ i : Int, ∀ j : Int, 0 <= i && i+k <= j && j < n → apart_at(endpoint,gap,i,j)
+}
+
+lemma raw_overlap(endpoint : (Int) -> Int, gap : (Int) -> Int,
+                  n : Int, k : Int, v : Int) where {
+  proof_require: 0 <= n,
+  proof_require: 0 < k,
+  proof_require: separated(endpoint, gap, k, n),
+  proof_ensure: count_if(i => raw_active(endpoint, gap, i, v), 0, n) <= k,
+} {
+  proof_assert spaced(i => raw_active(endpoint, gap, i, v), k, 0, n)
+}
+
+pub predicate rounded_up(e : Int, value : Int, divisor : Int) {
+  (e - 1) * divisor < value && value <= e * divisor
+}
+
+// Between two large gaps k indices apart, the prefix gains at least k
+// copies of the later (smaller) gap. Rounding then separates their endpoints.
+pub lemma separated_endpoints(den : Int, budget : Int, k : Int, gap : Int,
+                          prefix_i : Int, prefix_j : Int, e_i : Int, e_j : Int) where {
+  proof_require: 0 < den,
+  proof_require: 0 < budget,
+  proof_require: 0 <= gap,
+  proof_require: budget <= k * den,
+  proof_require: k * gap <= prefix_j - prefix_i,
+  proof_require: rounded_up(e_i, prefix_i * den, budget),
+  proof_require: rounded_up(e_j, prefix_j * den, budget),
+  proof_ensure: e_i <= e_j - gap,
+} {
+  proof_assert budget * gap <= (k * den) * gap
+  proof_assert (k * gap) * den <= (prefix_j - prefix_i) * den
+  proof_assert (e_i - 1 + gap) * budget < e_j * budget
+}

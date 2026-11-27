@@ -1,0 +1,197 @@
+pub predicate planning_input(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], k : Int) {
+  @density.admissible_keys(keys,k) && @order.positions(keys,jobs) &&
+  @order.ranked_order(keys,jobs,keys.length()) && @order.sorted_indices(keys,jobs) &&
+  rows.length() <= keys.length() && stopped_peeling(keys,jobs,rows.length()) &&
+  reserved_suffix(keys,jobs,rows,0,rows.length()) && canonical_suffix(keys,jobs,rows,0) &&
+  @eligibility.prefix_weight(keys,jobs,k,rows.length()) <= k
+}
+
+pub lemma core_keys(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], k : Int, j : Int) where {
+  proof_require: planning_input(keys,jobs,rows,k),
+  proof_require: 0 <= j,
+  proof_require: j < rows.length(),
+  proof_ensure: keys[jobs[j]] < 2*keys.length(),
+  proof_ensure: @density.is_multiple(k,keys[jobs[j]]),
+  proof_ensure: @density.weight(keys,k,jobs[j]) == k / keys[jobs[j]],
+} {
+  proof_assert keys[jobs[j]] <= keys[jobs[rows.length()-1]]
+  proof_assert keys[jobs[rows.length()-1]] < 2*rows.length()-1
+}
+
+pub lemma run_deadline_bounds(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], k : Int, lo : Int, hi : Int, j : Int) where {
+  proof_require: planning_input(keys,jobs,rows,k),
+  proof_require: maximal_run(rows,lo,hi),
+  proof_require: lo <= j,
+  proof_require: j < hi,
+  proof_ensure: rows[hi-1] - (hi-lo) + (j-lo) + 1 == rows[j],
+  proof_ensure: rows[j] <= keys[jobs[j]],
+  proof_ensure: keys[jobs[j]] <= rows[hi-1],
+} {
+  proof_assert ends_run(rows,hi)
+  proof_assert keys[jobs[hi-1]] == rows[hi-1]
+}
+
+pub predicate other_run(a : Int, b : Int, c : Int, d : Int) { a != c || b != d }
+
+pub predicate unique_choice(rows : FixedArray[Int], start : Int, stop : Int) {
+  ∀ a : Int, ∀ b : Int, maximal_run(rows,a,b) && other_run(a,b,start,stop) → 2*(b-a) <= rows[b-1]
+}
+
+pub lemma increasing_weight(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], k : Int, a : Int, b : Int) where {
+  proof_decrease: b,
+  proof_require: planning_input(keys,jobs,rows,k),
+  proof_require: 0 <= a,
+  proof_require: a <= b,
+  proof_require: b <= rows.length(),
+  proof_ensure: @eligibility.prefix_weight(keys,jobs,k,a) <= @eligibility.prefix_weight(keys,jobs,k,b),
+} {
+  if a < b {
+    increasing_weight(keys,jobs,rows,k,a,b-1)
+    proof_assert 0 <= @density.weight(keys,k,jobs[b-1])
+    proof_assert @eligibility.prefix_weight(keys,jobs,k,b) == @eligibility.prefix_weight(keys,jobs,k,b-1)+@density.weight(keys,k,jobs[b-1])
+  }
+}
+
+// Isolate ring identities from the quantified array facts in the run model.
+predicate extension(m : Int, k : Int, d : Int, previous : Int, w : Int, total : Int) {
+  (m-1)*k <= d*previous && k <= d*w && total == previous+w → m*k <= d*total
+}
+
+lemma extend_charge(m : Int, k : Int, d : Int, previous : Int, w : Int, total : Int) where {
+  proof_ensure: extension(m,k,d,previous,w,total),
+} {}
+
+predicate endpoint_pays(k : Int, d : Int, last : Int, w : Int) {
+  0 <= w && d <= last && k == d*w → k <= last*w
+}
+
+lemma endpoint_product(k : Int, d : Int, last : Int, w : Int) where {
+  proof_ensure: endpoint_pays(k,d,last,w),
+} {}
+
+predicate majority(m : Int, k : Int, d : Int, w : Int) {
+  0 < m && 0 < k && 0 < d && d < 2*m && m*k <= d*w → k < 2*w
+}
+
+lemma more_than_half(m : Int, k : Int, d : Int, w : Int) where {
+  proof_require: 0 < m,
+  proof_require: 0 < k,
+  proof_require: 0 < d,
+  proof_require: d < 2*m,
+  proof_require: m*k <= d*w,
+  proof_ensure: k < 2*w,
+} {
+  proof_assert 0 < w
+  proof_assert d*w < (2*m)*w
+  proof_assert m*k < m*(2*w)
+}
+
+lemma strict_majority(m : Int, k : Int, d : Int, w : Int) where {
+  proof_ensure: majority(m,k,d,w),
+} {
+  if 0 < m && 0 < k && 0 < d && d < 2*m && m*k <= d*w { more_than_half(m,k,d,w) }
+}
+
+pub predicate run_minimum(rows : FixedArray[Int], keys : FixedArray[Int], jobs : FixedArray[Int], k : Int, a : Int, b : Int, m : Int) {
+  m*k <= rows[b-1]*(@eligibility.prefix_weight(keys,jobs,k,a+m)-@eligibility.prefix_weight(keys,jobs,k,a))
+}
+
+pub lemma run_weight_bound(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], k : Int, a : Int, b : Int, m : Int) where {
+  proof_decrease: m,
+  proof_require: planning_input(keys,jobs,rows,k),
+  proof_require: maximal_run(rows,a,b),
+  proof_require: 0 <= m,
+  proof_require: a+m <= b,
+  proof_ensure: run_minimum(rows,keys,jobs,k,a,b,m),
+  proof_ensure: m*k <= rows[b-1]*(@eligibility.prefix_weight(keys,jobs,k,a+m)-@eligibility.prefix_weight(keys,jobs,k,a)),
+} {
+  if m > 0 {
+    run_weight_bound(keys,jobs,rows,k,a,b,m-1)
+    run_deadline_bounds(keys,jobs,rows,k,a,b,a+m-1)
+    core_keys(keys,jobs,rows,k,a+m-1)
+    proof_assert k == keys[jobs[a+m-1]]*@density.weight(keys,k,jobs[a+m-1])
+    proof_assert 0 <= @density.weight(keys,k,jobs[a+m-1])
+    proof_assert keys[jobs[a+m-1]] <= rows[b-1]
+    proof_assert endpoint_pays(k,keys[jobs[a+m-1]],rows[b-1],@density.weight(keys,k,jobs[a+m-1]))
+    proof_assert k <= rows[b-1]*@density.weight(keys,k,jobs[a+m-1])
+    proof_assert @eligibility.prefix_weight(keys,jobs,k,a+m) == @eligibility.prefix_weight(keys,jobs,k,a+m-1)+@density.weight(keys,k,jobs[a+m-1])
+    proof_assert (m-1)*k <= rows[b-1]*(@eligibility.prefix_weight(keys,jobs,k,a+m-1)-@eligibility.prefix_weight(keys,jobs,k,a))
+    proof_assert extension(m,k,rows[b-1],@eligibility.prefix_weight(keys,jobs,k,a+m-1)-@eligibility.prefix_weight(keys,jobs,k,a),@density.weight(keys,k,jobs[a+m-1]),@eligibility.prefix_weight(keys,jobs,k,a+m)-@eligibility.prefix_weight(keys,jobs,k,a))
+    proof_assert m*k <= rows[b-1]*(@eligibility.prefix_weight(keys,jobs,k,a+m)-@eligibility.prefix_weight(keys,jobs,k,a))
+    proof_assert run_minimum(rows,keys,jobs,k,a,b,m)
+  } else {
+    proof_assert a+m == a
+    proof_assert @eligibility.prefix_weight(keys,jobs,k,a+m) == @eligibility.prefix_weight(keys,jobs,k,a)
+    proof_assert run_minimum(rows,keys,jobs,k,a,b,m)
+  }
+}
+
+pub lemma heavy_charge(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], k : Int, a : Int, b : Int) where {
+  proof_require: planning_input(keys,jobs,rows,k),
+  proof_require: maximal_run(rows,a,b),
+  proof_require: rows[b-1] < 2*(b-a),
+  proof_ensure: k < 2*(@eligibility.prefix_weight(keys,jobs,k,b)-@eligibility.prefix_weight(keys,jobs,k,a)),
+} {
+  run_weight_bound(keys,jobs,rows,k,a,b,b-a)
+  proof_assert 0 < k && 0 < b-a
+  proof_assert 0 < b && b <= rows.length()
+  proof_assert reserved_suffix(keys,jobs,rows,0,rows.length())
+  @reservation.establish_lower(keys,jobs,rows,b-1)
+  proof_assert b <= rows[b-1]
+  proof_assert 0 < rows[b-1]
+  proof_assert (b-a)*k <= rows[b-1]*(@eligibility.prefix_weight(keys,jobs,k,b)-@eligibility.prefix_weight(keys,jobs,k,a))
+  proof_assert majority(b-a,k,rows[b-1],@eligibility.prefix_weight(keys,jobs,k,b)-@eligibility.prefix_weight(keys,jobs,k,a))
+  proof_assert k < 2*(@eligibility.prefix_weight(keys,jobs,k,b)-@eligibility.prefix_weight(keys,jobs,k,a))
+}
+
+pub predicate disjoint_runs(lo : Int, hi : Int, a : Int, b : Int) { hi <= a || b <= lo }
+
+pub lemma disjoint_maximal(rows : FixedArray[Int], lo : Int, hi : Int, a : Int, b : Int) where {
+  proof_require: maximal_run(rows,lo,hi),
+  proof_require: maximal_run(rows,a,b),
+  proof_require: other_run(lo,hi,a,b),
+  proof_ensure: disjoint_runs(lo,hi,a,b),
+} {
+  if lo < a && a < hi {
+    proof_assert rows[a]-rows[a-1] == 1
+  }
+  if a < lo && lo < b {
+    proof_assert rows[lo]-rows[lo-1] == 1
+  }
+  if lo == a {
+    if b < hi { no_inner_end(rows,lo,hi,b) }
+    if hi < b { no_inner_end(rows,a,b,hi) }
+  }
+}
+
+pub lemma cannot_both_be_heavy(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], k : Int, a : Int, b : Int, lo : Int, hi : Int) where {
+  proof_require: planning_input(keys,jobs,rows,k),
+  proof_require: maximal_run(rows,a,b),
+  proof_require: maximal_run(rows,lo,hi),
+  proof_require: b <= lo,
+  proof_require: rows[b-1] < 2*(b-a),
+  proof_require: rows[hi-1] < 2*(hi-lo),
+  proof_ensure: false,
+} {
+  heavy_charge(keys,jobs,rows,k,a,b)
+  heavy_charge(keys,jobs,rows,k,lo,hi)
+  increasing_weight(keys,jobs,rows,k,0,a)
+  increasing_weight(keys,jobs,rows,k,b,lo)
+  increasing_weight(keys,jobs,rows,k,hi,rows.length())
+  proof_assert @eligibility.prefix_weight(keys,jobs,k,0) == 0
+}
+
+pub lemma thin_alternative(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], k : Int, a : Int, b : Int, lo : Int, hi : Int) where {
+  proof_require: planning_input(keys,jobs,rows,k),
+  proof_require: found_run(rows,lo,hi),
+  proof_require: maximal_run(rows,a,b),
+  proof_require: other_run(a,b,lo,hi),
+  proof_ensure: 2*(b-a) <= rows[b-1],
+} {
+  if rows[b-1] < 2*(b-a) && lo < hi {
+    disjoint_maximal(rows,lo,hi,a,b)
+    if b <= lo { cannot_both_be_heavy(keys,jobs,rows,k,a,b,lo,hi) }
+    else { cannot_both_be_heavy(keys,jobs,rows,k,lo,hi,a,b) }
+  }
+}
+

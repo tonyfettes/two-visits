@@ -1,0 +1,74 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tonyfettes/2-visits/internal/ops"
+
+import {
+  "tonyfettes/2-visits/natural",
+}
+
+// Values
+pub fn add(FixedArray[@natural.Nat], Int32, Int32, @natural.Nat) -> Int32
+
+pub fn charge(FixedArray[@natural.Nat], Int32, @natural.Nat) -> Unit
+
+pub fn div(FixedArray[@natural.Nat], Int32, Int32, @natural.Nat) -> Int32
+
+pub fn eq(FixedArray[@natural.Nat], Int32, Int32, @natural.Nat) -> Bool
+
+pub fn ge(FixedArray[@natural.Nat], Int32, Int32, @natural.Nat) -> Bool
+
+pub fn get(FixedArray[@natural.Nat], FixedArray[Int32], Int32, @natural.Nat) -> Int32
+
+pub fn get_nat(FixedArray[@natural.Nat], FixedArray[@natural.Nat], Int32, @natural.Nat) -> @natural.Nat
+
+pub fn gt(FixedArray[@natural.Nat], Int32, Int32, @natural.Nat) -> Bool
+
+pub fn le(FixedArray[@natural.Nat], Int32, Int32, @natural.Nat) -> Bool
+
+pub fn length(FixedArray[@natural.Nat], FixedArray[Int32], @natural.Nat) -> Int32
+
+pub fn length_nat(FixedArray[@natural.Nat], FixedArray[@natural.Nat], @natural.Nat) -> Int32
+
+pub fn lt(FixedArray[@natural.Nat], Int32, Int32, @natural.Nat) -> Bool
+
+pub fn make(FixedArray[@natural.Nat], Int32, Int32, @natural.Nat) -> FixedArray[Int32]
+
+pub fn mul(FixedArray[@natural.Nat], Int32, Int32, @natural.Nat) -> Int32
+
+pub fn nat_add(FixedArray[@natural.Nat], @natural.Nat, @natural.Nat, @natural.Nat) -> @natural.Nat
+
+pub fn nat_ceil_div(FixedArray[@natural.Nat], @natural.Nat, @natural.Nat, @natural.Nat) -> @natural.Nat
+
+pub fn nat_compare(FixedArray[@natural.Nat], @natural.Nat, @natural.Nat, @natural.Nat) -> Int32
+
+pub fn nat_from_int(FixedArray[@natural.Nat], Int32, @natural.Nat) -> @natural.Nat
+
+pub fn nat_multiply(FixedArray[@natural.Nat], @natural.Nat, @natural.Nat, @natural.Nat) -> @natural.Nat
+
+pub fn nat_one(FixedArray[@natural.Nat], @natural.Nat) -> @natural.Nat
+
+pub fn nat_subtract(FixedArray[@natural.Nat], @natural.Nat, @natural.Nat, @natural.Nat) -> @natural.Nat
+
+pub fn nat_to_bounded_int(FixedArray[@natural.Nat], @natural.Nat, Int32, @natural.Nat) -> Int32
+
+pub fn nat_zero(FixedArray[@natural.Nat], @natural.Nat) -> @natural.Nat
+
+pub fn ne(FixedArray[@natural.Nat], Int32, Int32, @natural.Nat) -> Bool
+
+pub fn new_meter() -> FixedArray[@natural.Nat]
+
+pub fn read(FixedArray[@natural.Nat]) -> @natural.Nat
+
+pub fn spent(FixedArray[@natural.Nat]) -> Int32
+
+pub fn sub(FixedArray[@natural.Nat], Int32, Int32, @natural.Nat) -> Int32
+
+pub fn tick(FixedArray[@natural.Nat], @natural.Nat) -> Unit
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+pub type Meter = FixedArray[@natural.Nat]
+
+// Traits

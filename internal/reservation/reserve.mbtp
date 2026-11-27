@@ -1,0 +1,30 @@
+pub predicate eligible_prefix(ds : FixedArray[Int], jobs : FixedArray[Int], n : Int) {
+  ∀ i : Int, 0 <= i && i < n →
+    (0 <= jobs[i] && jobs[i] < ds.length() && i + 1 <= ds[jobs[i]])
+}
+
+pub predicate reserved_suffix(ds : FixedArray[Int], jobs : FixedArray[Int],
+                          rows : FixedArray[Int], start : Int, n : Int) {
+  rows.length() == n &&
+  (∀ i : Int, start <= i && i < n →
+    (i + 1 <= rows[i] && rows[i] <= ds[jobs[i]] && rows[i] <= 2 * n)) &&
+  (∀ i : Int, start <= i && i + 1 < n → rows[i] < rows[i + 1])
+}
+
+pub predicate stopped_peeling(keys : FixedArray[Int], jobs : FixedArray[Int], core : Int) {
+  core > 0 → keys[jobs[core - 1]] < 2 * core - 1
+}
+
+predicate ends_at_deadline(ds : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], j : Int) {
+  ends_run(rows,j+1) → rows[j] == ds[jobs[j]]
+}
+
+pub predicate canonical_suffix(ds : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], lo : Int) {
+  (∀ i : Int, lo <= i && i < rows.length() → ends_at_deadline(ds,jobs,rows,i)) &&
+  (∀ i : Int, ∀ j : Int, lo <= i && i <= j && j < rows.length() → rows[i] + (j-i) <= rows[j])
+}
+
+
+predicate ends_run(rows : FixedArray[Int], hi : Int) {
+  hi == rows.length() || rows[hi] - rows[hi-1] != 1
+}

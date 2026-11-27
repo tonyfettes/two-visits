@@ -1,0 +1,19 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tonyfettes/2-visits/internal/original"
+
+import {
+  "tonyfettes/2-visits/natural",
+}
+
+// Values
+pub fn establish_calendar(FixedArray[@natural.Nat], FixedArray[Int32], FixedArray[Int32]) -> Unit
+
+pub fn legal_for_input(FixedArray[@natural.Nat], FixedArray[Int32]) -> Bool
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

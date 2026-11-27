@@ -1,0 +1,48 @@
+// The concrete rank is max(i+1, endpoint-h) for each large job.
+lemma concrete_choice(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) where {
+  proof_require: @heavy.assignment_valid(ds,last,den,a),
+  proof_require: 0 <= i,
+  proof_require: i < a.large,
+  proof_ensure: @jobwitness.allowed_choice(last-ds.length(),a.ranks,endpoint_function(ds,last,den,a),i),
+} {
+  proof_assert @heavy.large_positions(ds,last,a.ranks,den,block_weight(a),block_budget(a),a.large)
+  proof_assert a.ranks[i] == @geometry.desired_rank(ds,last,den,block_budget(a),i)
+  proof_assert endpoint_function(ds,last,den,a)(i) == raw_endpoint(ds,last,den,a,i)
+  if i+1 > raw_endpoint(ds,last,den,a,i)-(last-ds.length()) {
+    proof_assert a.ranks[i] == i+1
+    proof_assert endpoint_function(ds,last,den,a)(i) <= last-ds.length()+a.ranks[i]
+  } else {
+    proof_assert a.ranks[i] == raw_endpoint(ds,last,den,a,i)-(last-ds.length())
+    proof_assert last-ds.length()+a.ranks[i] == endpoint_function(ds,last,den,a)(i)
+  }
+}
+
+lemma bounded_gap(ds : FixedArray[Int], last : Int, den : Int, i : Int) where {
+  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: 0 <= i,
+  proof_require: i < ds.length(),
+  proof_ensure: @jobwitness.bounded_job_gap(last-ds.length(),ds.length(),gap_function(ds,last),i),
+} {
+  proof_assert last-ds.length()+i+1 <= ds[i] && ds[i] <= last
+  proof_assert ds.length() <= last
+  proof_assert 0 < ds[i]
+  proof_assert gap_function(ds,last)(i) == last-ds[i]
+}
+
+lemma prove_job_placed(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment, i : Int) where {
+  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: @heavy.assignment_valid(ds,last,den,a),
+  proof_require: 0 < block_weight(a),
+  proof_require: 0 <= i,
+  proof_require: i < ds.length(),
+  proof_ensure: @jobwitness.job_placed(last-ds.length(),ds.length(),a.large,den,block_weight(a),a.ranks,gap_function(ds,last),endpoint_function(ds,last,den,a),i),
+} {
+  bounded_gap(ds,last,den,i)
+  if i < a.large {
+    placed_endpoint(ds,last,den,a,i)
+    concrete_choice(ds,last,den,a,i)
+  } else {
+    unshifted_gap(ds,last,den,a,i)
+    proof_assert @capacity.small_gap_at(gap_function(ds,last),block_weight(a),((last-ds.length())+ds.length())*block_weight(a)-ds.length()*den,i)
+  }
+}

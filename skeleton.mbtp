@@ -1,0 +1,8 @@
+lemma capacity_for_skeleton(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int]) where {
+  proof_require: @budget.enough_capacity(keys,row_jobs,rows),
+  proof_ensure: @skeleton.sufficient(keys,row_jobs,rows),
+} {
+  proof_assert ∀ u : Int, @budget.prefix_demand(keys,row_jobs,rows,0,rows.length(),u) ==
+    @skeleton.reserved_before(rows,u) + @skeleton.raw_due(keys,row_jobs,rows,u,rows.length())
+  proof_assert @skeleton.sufficient(keys,row_jobs,rows)
+}

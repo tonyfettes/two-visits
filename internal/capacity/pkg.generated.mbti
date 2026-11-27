@@ -1,0 +1,67 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tonyfettes/2-visits/internal/capacity"
+
+// Values
+pub fn apart_at((Int32) -> Int32, (Int32) -> Int32, Int32, Int32) -> Bool
+
+pub fn certified_share(Int32, Int32, Int32, Int32, Int32, Int32, FixedArray[Int32], (Int32) -> Int32, (Int32) -> Int32, Int32, Int32, Int32) -> Bool
+
+pub fn charge_thin(Int32, Int32, Int32, Int32, Int32, Int32, Int32) -> Unit
+
+pub fn concrete_due_count(FixedArray[Int32], Int32, FixedArray[Int32], Int32, Int32) -> Int32
+
+pub fn consecutive_count(Int32, Int32, Int32) -> Unit
+
+pub fn count_if((Int32) -> Bool, Int32, Int32) -> Int32
+
+pub fn cutoff_count((Int32) -> Int32, (Int32) -> Int32, Int32, Int32) -> Int32
+
+pub fn deadline_gaps(FixedArray[Int32], Int32) -> (Int32) -> Int32
+
+pub fn eligible_thin(Int32, Int32, (Int32) -> Int32) -> Bool
+
+pub fn endpoint_or_original(Int32, Int32, Int32, Int32) -> Bool
+
+pub fn endpoint_paid((Int32) -> Int32, Int32, Int32, Int32) -> Bool
+
+pub fn heavy_capacity(Int32, Int32, Int32, Int32, Int32, Int32, FixedArray[Int32], (Int32) -> Int32, (Int32) -> Int32, Int32, Int32, Int32) -> Unit
+
+pub fn heavy_cutoff_count(Int32, Int32, FixedArray[Int32], (Int32) -> Int32, Int32) -> Int32
+
+pub fn heavy_due(Int32, Int32, FixedArray[Int32], (Int32) -> Int32, Int32, Int32) -> Bool
+
+pub fn heavy_indicators(Int32, Int32, FixedArray[Int32], (Int32) -> Int32, Int32) -> (Int32) -> Bool
+
+pub fn heavy_placements(Int32, Int32, Int32, Int32, Int32, FixedArray[Int32], (Int32) -> Int32, (Int32) -> Int32) -> Bool
+
+pub fn overlap_width(Int32, Int32) -> Bool
+
+pub fn paid_endpoints((Int32) -> Int32, Int32, Int32, Int32) -> Bool
+
+pub fn raw_separation((Int32) -> Int32, (Int32) -> Int32, Int32, Int32) -> Bool
+
+pub fn reserved_count(Int32, Int32, Int32) -> Int32
+
+pub fn rounded_up(Int32, Int32, Int32) -> Bool
+
+pub fn separated_endpoints(Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32) -> Unit
+
+pub fn small_gap_at((Int32) -> Int32, Int32, Int32, Int32) -> Bool
+
+pub fn small_gaps((Int32) -> Int32, Int32, Int32, Int32, Int32) -> Bool
+
+pub fn span(Int32, Int32) -> Int32
+
+pub fn step_concrete_due(FixedArray[Int32], Int32, FixedArray[Int32], Int32, Int32) -> Unit
+
+pub fn thin_capacity(Int32, Int32, (Int32) -> Int32, Int32, Int32, Int32, Int32, Int32) -> Unit
+
+pub fn whole_concrete_due(FixedArray[Int32], Int32, FixedArray[Int32], Int32) -> Unit
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

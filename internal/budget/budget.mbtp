@@ -1,0 +1,105 @@
+predicate apart(lo : Int, hi : Int, start : Int, stop : Int) { start == stop || @runs.disjoint_runs(lo,hi,start,stop) }
+
+predicate outside(start : Int, stop : Int, j : Int) { j < start || stop <= j }
+
+lemma outside_job(row_jobs : FixedArray[Int], order : FixedArray[Int], start : Int, stop : Int, j : Int) where {
+  proof_require: @layout.same_outside(row_jobs,order,start,stop),
+  proof_require: 0 <= j,
+  proof_require: j < row_jobs.length(),
+  proof_require: outside(start,stop,j),
+  proof_ensure: row_jobs[j] == order[j],
+} {}
+
+fn width(lo : Int, hi : Int) -> Int { hi-lo }
+
+lemma unchanged_run(row_jobs : FixedArray[Int], order : FixedArray[Int], start : Int, stop : Int, lo : Int, hi : Int) where {
+  proof_decrease: width(lo,hi),
+  proof_require: @layout.same_outside(row_jobs,order,start,stop),
+  proof_require: apart(lo,hi,start,stop),
+  proof_require: 0 <= lo,
+  proof_require: lo <= hi,
+  proof_require: hi <= row_jobs.length(),
+  proof_ensure: @model.same_on_run(row_jobs,order,lo,hi),
+} {
+  if lo < hi {
+    unchanged_run(row_jobs,order,start,stop,lo,hi-1)
+    outside_job(row_jobs,order,start,stop,hi-1)
+    @model.extend_same_run(row_jobs,order,lo,hi)
+  }
+}
+
+lemma selected_charge(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int], den : Int, start : Int, stop : Int, u : Int) where {
+  proof_require: @model.heavy_share(keys,row_jobs,rows,order,den,start,stop),
+  proof_require: 0 <= u,
+  proof_require: u < 2*rows.length(),
+  proof_ensure: @model.prefix_demand(keys,row_jobs,rows,start,stop,u)*den < @model.block_weight(keys,order,den,start,stop)*u+den,
+} {}
+
+lemma run_at(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
+             den : Int, start : Int, stop : Int, lo : Int, hi : Int, u : Int) where {
+  proof_require: @runs.planning_input(keys,order,rows,den),
+  proof_require: @runs.found_run(rows,start,stop),
+  proof_require: @runs.unique_choice(rows,start,stop),
+  proof_require: @layout.same_outside(row_jobs,order,start,stop),
+  proof_require: row_jobs.length() == rows.length(),
+  proof_require: @model.heavy_share(keys,row_jobs,rows,order,den,start,stop),
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_require: 0 <= u,
+  proof_require: u < 2*rows.length(),
+  proof_ensure: @model.bounded_run(keys,row_jobs,rows,order,den,start,stop,lo,hi,u),
+} {
+  if lo == start && hi == stop {
+    selected_charge(keys,row_jobs,rows,order,den,start,stop,u)
+    proof_assert @model.slack_at(start,stop,hi,den) == den-1
+    proof_assert @model.slack_at(start,stop,lo,den) == 0
+    proof_assert @model.prefix_demand(keys,row_jobs,rows,lo,hi,u)*den < @model.block_weight(keys,order,den,lo,hi)*u+den
+    proof_assert @model.bounded_run(keys,row_jobs,rows,order,den,start,stop,lo,hi,u)
+  } else {
+    proof_assert @runs.other_run(lo,hi,start,stop)
+    proof_assert 2*(hi-lo) <= rows[hi-1]
+    if start < stop {
+      proof_assert @runs.maximal_run(rows,start,stop)
+      proof_assert @runs.disjoint_runs(lo,hi,start,stop)
+    }
+    proof_assert start == stop || @runs.disjoint_runs(lo,hi,start,stop)
+    unchanged_run(row_jobs,order,start,stop,lo,hi)
+    proof_assert @thin.within_share(keys,row_jobs,rows,order,den,lo,hi,u)
+    proof_assert @model.slack_at(start,stop,lo,den) == @model.slack_at(start,stop,hi,den)
+    proof_assert @model.bounded_run(keys,row_jobs,rows,order,den,start,stop,lo,hi,u)
+  }
+}
+
+pub lemma all_run_bounds(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
+                     den : Int, start : Int, stop : Int) where {
+  proof_require: @runs.planning_input(keys,order,rows,den),
+  proof_require: @runs.found_run(rows,start,stop),
+  proof_require: @runs.unique_choice(rows,start,stop),
+  proof_require: @layout.same_outside(row_jobs,order,start,stop),
+  proof_require: row_jobs.length() == rows.length(),
+  proof_require: @model.heavy_share(keys,row_jobs,rows,order,den,start,stop),
+  proof_ensure: @model.run_capacity(rows,keys,row_jobs,order,den,start,stop),
+} {}
+
+pub predicate enough_capacity(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int]) { @aggregate.enough_capacity(keys,row_jobs,rows) }
+
+pub fn prefix_demand(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int],
+                 lo : Int, hi : Int, u : Int) -> Int { @model.prefix_demand(keys,row_jobs,rows,lo,hi,u) }
+
+pub predicate heavy_share(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int],
+                      order : FixedArray[Int], den : Int, start : Int, stop : Int) { @scatter.heavy_share(keys,row_jobs,rows,order,den,start,stop) }
+
+pub predicate run_capacity(rows : FixedArray[Int], keys : FixedArray[Int], row_jobs : FixedArray[Int],
+                       order : FixedArray[Int], den : Int, start : Int, stop : Int) { @model.run_capacity(rows,keys,row_jobs,order,den,start,stop) }
+
+pub predicate funded_layout(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int], den : Int, start : Int, stop : Int) {
+  run_capacity(rows,keys,row_jobs,order,den,start,stop) && enough_capacity(keys,row_jobs,rows)
+}
+
+lemma close_funding(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int], den : Int, start : Int, stop : Int) where {
+  proof_require: @runs.planning_input(keys,order,rows,den),
+  proof_require: @runs.found_run(rows,start,stop),
+  proof_require: @model.run_capacity(rows,keys,row_jobs,order,den,start,stop),
+  proof_ensure: funded_layout(keys,row_jobs,rows,order,den,start,stop),
+} {
+  @aggregate.establish_capacity(keys,row_jobs,rows,order,den,start,stop)
+}

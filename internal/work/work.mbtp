@@ -1,0 +1,39 @@
+#proof_import("int.Power")
+fn power(base : Int, exponent : Int) -> Int = "power"
+
+// For integer n >= 2 this characterizes k = floor(log2(n)).
+pub predicate floor_log2(n : Int, k : Int) {
+  0 <= k && power(2, k) <= n && n < power(2, k + 1)
+}
+
+lemma positive_log2(n : Int, k : Int) where {
+  proof_require: 2 <= n,
+  proof_require: floor_log2(n, k),
+  proof_ensure: 1 <= k,
+} {
+  if k == 0 { proof_assert power(2, 1) == 2 }
+}
+
+// Doubling either endpoint of a binary logarithm interval advances its power.
+lemma log_successor(n : Int, k : Int) where {
+  proof_require: 2 <= n,
+  proof_require: floor_log2(n/2,k),
+  proof_ensure: floor_log2(n,k+1),
+} {
+  proof_assert power(2,k+1) == 2*power(2,k)
+  proof_assert power(2,k+2) == 2*power(2,k+1)
+  proof_assert 2*(n/2) <= n && n < 2*(n/2+1)
+}
+
+
+// The coefficients bound the two public phases. The power interval supplies
+// the usual integer floor of log base two on the asymptotic domain.
+predicate log_witness(n : Int, operations : Int, k : Int) {
+  floor_log2(n,k) && operations <= 1536*n*k
+}
+
+pub predicate bounded(n : Int, operations : Int) {
+  operations <= 1024*n + 512 &&
+  (2 <= n → ∃ k : Int, log_witness(n,operations,k))
+}
+

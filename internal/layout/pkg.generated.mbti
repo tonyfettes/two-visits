@@ -1,0 +1,67 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tonyfettes/2-visits/internal/layout"
+
+import {
+  "tonyfettes/2-visits/internal/heavy",
+}
+
+// Values
+pub fn admitted_slice(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Bool
+
+pub fn assembled_layout(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32) -> Unit
+
+pub fn assignment_ranks(FixedArray[Int32], Int32, Int32, @heavy.Assignment) -> Unit
+
+pub fn comes_from(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32) -> Bool
+
+pub fn complete_scatter(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32, @heavy.Assignment) -> Unit
+
+pub fn copies_slice(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32) -> Bool
+
+pub fn destination(Int32, FixedArray[Int32], Int32) -> Int32
+
+pub fn eligible_scatter(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32, @heavy.Assignment) -> Bool
+
+pub fn establish_slice_admissibility(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn establish_slice_weight(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn identity_slice(FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
+
+pub fn keep_original(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32]) -> Unit
+
+pub fn original_layout(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32]) -> Bool
+
+pub fn prefix_indices(FixedArray[Int32], FixedArray[Int32], Int32) -> Unit
+
+pub fn rank_table(FixedArray[Int32]) -> Bool
+
+pub fn ranked_assignment(FixedArray[Int32], Int32, Int32, @heavy.Assignment) -> Bool
+
+pub fn ready_for_calendar(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
+
+pub fn relocated(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
+
+pub fn relocated_fits(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32, @heavy.Assignment, Int32) -> Unit
+
+pub fn same_outside(FixedArray[Int32], FixedArray[Int32], Int32, Int32) -> Bool
+
+pub fn same_slice_weight(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Bool
+
+pub fn scatter_permutation(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32) -> Unit
+
+pub fn scattered(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32) -> Bool
+
+pub fn slice_admissible(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn subweights(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn valid_job_prefix(FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

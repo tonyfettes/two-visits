@@ -1,0 +1,56 @@
+// Clipped jobs whose key is the horizon will be peeled. Keeping weight zero
+// for those jobs bounds the sum while preserving exact weights for the core.
+pub fn weight(keys : FixedArray[Int], k : Int, i : Int) -> Int {
+  if keys[i] < 2 * keys.length() { k / keys[i] } else { 0 }
+}
+
+pub fn key_weight_sum(keys : FixedArray[Int], k : Int, n : Int) -> Int {
+  sum_terms(i => weight(keys, k, i), 0, n)
+}
+
+predicate exact_core_key(d : Int, cap : Int, k : Int) {
+  d < cap → is_multiple(k, d)
+}
+
+pub predicate admissible_keys(keys : FixedArray[Int], k : Int) {
+  keys.length() <= 1073741823 && k > 0 &&
+  (∀ i : Int, 0 <= i && i < keys.length() →
+     (0 < keys[i] && keys[i] <= 2 * keys.length() &&
+      exact_core_key(keys[i], 2 * keys.length(), k) && 0 <= weight(keys, k, i))) &&
+  key_weight_sum(keys, k, keys.length()) <= k
+}
+
+lemma normalized_weight(raw : FixedArray[@natural.Nat], keys : FixedArray[Int], k : Int, i : Int) where {
+  proof_require: 0 <= i,
+  proof_require: i < keys.length(),
+  proof_require: raw.length() == keys.length(),
+  proof_require: common_den(raw, raw.length(), k),
+  proof_require: validated_prefix(raw, keys, 2 * keys.length(), raw.length()),
+  proof_ensure: 0 < keys[i],
+  proof_ensure: keys[i] <= 2 * keys.length(),
+  proof_ensure: exact_core_key(keys[i], 2 * keys.length(), k),
+  proof_ensure: 0 <= weight(keys, k, i),
+  proof_ensure: weight(keys, k, i) <= scaled_weight(raw, k, i),
+} {
+  proof_assert is_multiple(k, @natural.value(raw[i]))
+  proof_assert keys[i] == clip_value(@natural.value(raw[i]), 2 * keys.length())
+}
+
+lemma normalized_instance(raw : FixedArray[@natural.Nat], keys : FixedArray[Int], k : Int) where {
+  proof_require: raw.length() == keys.length(),
+  proof_require: keys.length() <= 1073741823,
+  proof_require: common_den(raw, raw.length(), k),
+  proof_require: weight_sum(raw, k, raw.length()) <= k,
+  proof_require: validated_prefix(raw, keys, 2 * keys.length(), raw.length()),
+  proof_ensure: admissible_keys(keys, k),
+} {
+  proof_assert ∀ i : Int, 0 <= i && i < keys.length() → weight(keys, k, i) <= scaled_weight(raw, k, i)
+  proof_assert key_weight_sum(keys, k, keys.length()) <= weight_sum(raw, k, raw.length())
+}
+
+pub predicate valid_instance(raw : FixedArray[@natural.Nat], keys : FixedArray[Int], scale : Int) {
+  admissible_keys(keys,scale) && raw.length() <= 1073741823 &&
+  keys.length() == raw.length() && validated_prefix(raw,keys,2*raw.length(),raw.length()) &&
+  classifies_density(raw,true)
+}
+

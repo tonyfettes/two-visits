@@ -1,0 +1,46 @@
+lemma product_nonnegative(x : Int, y : Int) where {
+  proof_require: 0 <= x,
+  proof_require: 0 <= y,
+  proof_ensure: 0 <= x*y,
+} {}
+
+lemma heavy_weight(size : Int, last : Int, den : Int, weight : Int) where {
+  proof_require: 0 < den,
+  proof_require: 0 < last,
+  proof_require: last < 2 * size,
+  proof_require: size * den <= last * weight,
+  proof_ensure: den < 2 * weight,
+} {
+  proof_assert 0 < size
+  proof_assert 0 < size * den
+  proof_assert 0 < weight
+  if 2 * weight <= den {
+    proof_assert (2 * size) * weight <= size * den
+    proof_assert last * weight < (2 * size) * weight
+  }
+}
+
+lemma unique_heavy(den : Int, first : Int, second : Int) where {
+  proof_require: first + second <= den,
+  proof_require: den < 2 * first,
+  proof_ensure: 2 * second < den,
+} {}
+
+// A small gap may use any remaining row. By its cutoff date the block
+// already has enough proportional capacity to pay for that row's rank.
+lemma small_gap_charge(h : Int, m : Int, r : Int, w : Int, den : Int,
+                       budget : Int, gap : Int, u : Int) where {
+  proof_require: 0 <= w,
+  proof_require: w <= den,
+  proof_require: r <= m,
+  proof_require: budget == (h + m) * w - m * den,
+  proof_require: gap * w <= budget,
+  proof_require: (h + m) + (h + r) - gap <= u,
+  proof_ensure: (h + m) * w + r * den <= u * w,
+} {
+  proof_assert 0 <= m - r
+  proof_assert 0 <= den - w
+  product_nonnegative(m-r,den-w)
+  proof_assert r * den + budget <= (h + r) * w
+  proof_assert ((h + m) + (h + r) - gap) * w <= u * w
+}

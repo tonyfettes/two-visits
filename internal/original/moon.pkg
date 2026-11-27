@@ -1,0 +1,7 @@
+import {
+  "tonyfettes/2-visits/internal/density",
+  "tonyfettes/2-visits/internal/edf",
+  "tonyfettes/2-visits/natural",
+}
+
+proof_enabled = true

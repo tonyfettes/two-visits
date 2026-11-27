@@ -1,0 +1,106 @@
+#proof_import("int.NumOf")
+pub fn count_if(p : (Int) -> Bool, lo : Int, hi : Int) -> Int = "numof"
+
+// A finite union bound on the same job indices.
+pub predicate covered(p : (Int) -> Bool, a : (Int) -> Bool, b : (Int) -> Bool, n : Int) {
+  ∀ i : Int, 0 <= i && i < n && p(i) → a(i) || b(i)
+}
+
+lemma count_union(p : (Int) -> Bool, a : (Int) -> Bool, b : (Int) -> Bool, n : Int) where {
+  proof_decrease: n,
+  proof_require: 0 <= n,
+  proof_require: covered(p, a, b, n),
+  proof_ensure: count_if(p, 0, n) <= count_if(a, 0, n) + count_if(b, 0, n),
+} {
+  if n > 0 {
+    count_union(p, a, b, n - 1)
+    if p(n - 1) { proof_assert a(n - 1) || b(n - 1) }
+  }
+}
+
+predicate distinct_ranks(rank : (Int) -> Int, m : Int) {
+  ∀ i : Int, ∀ j : Int, 0 <= i && i < j && j < m → rank(i) != rank(j)
+}
+
+pub predicate row_ranks(rank : (Int) -> Int, m : Int) {
+  distinct_ranks(rank, m) &&
+  (∀ i : Int, 0 <= i && i < m → 1 <= rank(i) && rank(i) <= m)
+}
+
+pub lemma one_rank(rank : (Int) -> Int, m : Int, q : Int) where {
+  proof_decrease: m,
+  proof_require: 0 <= m,
+  proof_require: distinct_ranks(rank, m),
+  proof_ensure: count_if(i => rank(i) == q, 0, m) <= 1,
+} {
+  if m > 0 {
+    one_rank(rank,m-1,q)
+    if rank(m-1) == q {
+      proof_assert ∀ i : Int, 0 <= i && i < m-1 → rank(i) != q
+      proof_assert count_if(i => rank(i) == q,0,m-1) == 0
+    }
+  }
+}
+
+lemma below_step(rank : (Int) -> Int, m : Int, q : Int) where {
+  proof_decrease: m,
+  proof_require: 0 <= m,
+  proof_ensure: count_if(i => rank(i) <= q,0,m) == count_if(i => rank(i) <= q-1,0,m) + count_if(i => rank(i) == q,0,m),
+} {
+  if m > 0 { below_step(rank,m-1,q) }
+}
+
+lemma rank_count(rank : (Int) -> Int, m : Int, q : Int) where {
+  proof_decrease: q,
+  proof_require: 0 <= m,
+  proof_require: 0 <= q,
+  proof_require: row_ranks(rank, m),
+  proof_ensure: count_if(i => rank(i) <= q, 0, m) <= q,
+} {
+  if q > 0 {
+    rank_count(rank, m, q - 1)
+    one_rank(rank,m,q)
+    below_step(rank,m,q)
+  } else {
+    proof_assert ∀ i : Int, 0 <= i && i < m → rank(i) > 0
+  }
+}
+
+pub fn scaled_ranks(rank : (Int) -> Int, m : Int, k : Int, x : Int) -> Int {
+  count_if(i => rank(i) * k <= x, 0, m)
+}
+
+lemma threshold_count(rank : (Int) -> Int, m : Int, k : Int, q : Int, x : Int) where {
+  proof_decrease: m,
+  proof_require: 0 <= m,
+  proof_require: 0 < k,
+  proof_require: q*k <= x,
+  proof_require: x < (q+1)*k,
+  proof_ensure: scaled_ranks(rank,m,k,x) == count_if(i => rank(i) <= q,0,m),
+} {
+  if m > 0 {
+    threshold_count(rank,m-1,k,q,x)
+    if rank(m-1) <= q {
+      proof_assert rank(m-1)*k <= q*k
+    } else {
+      proof_assert (q+1)*k <= rank(m-1)*k
+    }
+  }
+}
+
+pub lemma scaled_rank_count(rank : (Int) -> Int, m : Int, k : Int, x : Int, c : Int) where {
+  proof_require: 0 <= m,
+  proof_require: 0 < k,
+  proof_require: 0 <= x,
+  proof_require: row_ranks(rank, m),
+  proof_require: c == scaled_ranks(rank,m,k,x),
+  proof_ensure: c * k <= x,
+} {
+  proof_assert 0 <= x / k
+  proof_assert x / k * k <= x
+  proof_assert x < (x / k + 1) * k
+  threshold_count(rank,m,k,x/k,x)
+  rank_count(rank,m,x/k)
+  proof_assert c <= x/k
+  proof_assert c*k <= (x/k)*k
+}

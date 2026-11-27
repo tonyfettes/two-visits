@@ -1,0 +1,23 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tonyfettes/2-visits/internal/budget/scatter"
+
+import {
+  "tonyfettes/2-visits/internal/heavy",
+}
+
+// Values
+pub fn establish_funding(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], @heavy.Assignment, Int32, Int32, Int32) -> Unit
+
+pub fn heavy_share(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Bool
+
+pub fn scatter_funded(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], @heavy.Assignment, Int32, Int32, Int32) -> Bool
+
+pub fn scattered_share(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], @heavy.Assignment, Int32, Int32, Int32) -> Unit
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

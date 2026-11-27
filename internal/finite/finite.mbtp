@@ -1,0 +1,45 @@
+#proof_import("map.MapInjection")
+pub predicate injective(f : (Int) -> Int, n : Int) = "injective"
+
+#proof_import("map.MapInjection")
+pub predicate in_range(f : (Int) -> Int, n : Int) = "range"
+
+#proof_import("map.MapInjection")
+pub predicate onto(f : (Int) -> Int, n : Int) = "surjective"
+
+#proof_import("int.Int")
+predicate less(a : Int, b : Int) = "(<)"
+#proof_import("int.Int")
+predicate leq(a : Int, b : Int) = "(<=)"
+#proof_import("int.Int")
+predicate equal(a : Int, b : Int) = "(=)"
+
+#proof_import("map.Map")
+fn lookup(f : (Int) -> Int, i : Int) -> Int = "([])"
+
+pub predicate hits(f : (Int) -> Int, n : Int, j : Int) {
+  ∃ i : Int, leq(0,i) && less(i,n) && equal(lookup(f,i),j)
+}
+
+predicate all_hit(f : (Int) -> Int, n : Int) {
+  ∀ target : Int, leq(0,target) && less(target,n) → hits(f,n,target)
+}
+
+// Keep the equivalence intact while definitions are unfolded. Both sides
+// then count one for precisely the same surjections.
+fn truth_value(b : Bool) -> Int { if b { 1 } else { 0 } }
+
+lemma same_surjection(f : (Int) -> Int, n : Int) where {
+  proof_ensure: truth_value(all_hit(f,n)) == truth_value(onto(f,n)),
+} {}
+
+lemma onto_at(f : (Int) -> Int, n : Int, j : Int) where {
+  proof_require: onto(f, n),
+  proof_require: 0 <= j,
+  proof_require: j < n,
+  proof_ensure: hits(f, n, j),
+} {
+  same_surjection(f,n)
+  proof_assert all_hit(f,n)
+}
+

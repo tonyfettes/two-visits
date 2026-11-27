@@ -1,0 +1,91 @@
+#proof_import("int.NumOf")
+fn count_in_block(p : (Int) -> Bool, lo : Int, hi : Int) -> Int = "numof"
+
+pub fn row_due(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], u : Int, i : Int) -> Bool {
+  rows[i]+keys[row_jobs[i]] <= u
+}
+
+pub fn row_due_count(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], lo : Int, hi : Int, u : Int) -> Int {
+  count_in_block(i => row_due(keys,row_jobs,rows,u,i),lo,hi)
+}
+
+pub fn row_date_count(rows : FixedArray[Int], lo : Int, hi : Int, u : Int) -> Int {
+  count_in_block(i => rows[i] <= u,lo,hi)
+}
+
+pub fn prefix_demand(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int],
+                 lo : Int, hi : Int, u : Int) -> Int {
+  row_date_count(rows,lo,hi,u) + row_due_count(keys,row_jobs,rows,lo,hi,u)
+}
+
+pub fn clipped(h : Int, n : Int, u : Int) -> Int {
+  if u <= h { 0 } else { if u < h+n { u-h } else { n } }
+}
+
+pub predicate consecutive(rows : FixedArray[Int], lo : Int, n : Int, h : Int) {
+  ∀ i : Int, 0 <= i && i < n → rows[lo+i] == h+i+1
+}
+
+pub predicate timely(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], lo : Int, n : Int) {
+  ∀ i : Int, 0 <= i && i < n → rows[lo+i] <= keys[row_jobs[lo+i]]
+}
+
+lemma date_at(rows : FixedArray[Int], lo : Int, n : Int, h : Int, i : Int) where {
+  proof_require: consecutive(rows,lo,n,h),
+  proof_require: 0 <= i,
+  proof_require: i < n,
+  proof_ensure: rows[lo+i] == h+i+1,
+} {}
+
+lemma timely_at(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], lo : Int, n : Int, i : Int) where {
+  proof_require: timely(keys,row_jobs,rows,lo,n),
+  proof_require: 0 <= i,
+  proof_require: i < n,
+  proof_ensure: rows[lo+i] <= keys[row_jobs[lo+i]],
+} {}
+
+lemma count_dates(rows : FixedArray[Int], lo : Int, n : Int, h : Int, u : Int) where {
+  proof_decrease: n,
+  proof_require: 0 <= n,
+  proof_require: consecutive(rows,lo,n,h),
+  proof_ensure: row_date_count(rows,lo,lo+n,u) == clipped(h,n,u),
+} {
+  if n > 0 {
+    count_dates(rows,lo,n-1,h,u)
+    date_at(rows,lo,n,h,n-1)
+    proof_assert rows[lo+n-1] == h+n
+    if h+n <= u {
+      proof_assert row_date_count(rows,lo,lo+n,u) == row_date_count(rows,lo,lo+n-1,u)+1
+    } else {
+      proof_assert row_date_count(rows,lo,lo+n,u) == row_date_count(rows,lo,lo+n-1,u)
+    }
+  }
+}
+
+lemma count_due(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], lo : Int, n : Int, h : Int, u : Int) where {
+  proof_decrease: n,
+  proof_require: 0 <= n,
+  proof_require: 0 <= u,
+  proof_require: consecutive(rows,lo,n,h),
+  proof_require: timely(keys,row_jobs,rows,lo,n),
+  proof_ensure: row_due_count(keys,row_jobs,rows,lo,lo+n,u) <= clipped(h,n,u/2),
+} {
+  if n > 0 {
+    count_due(keys,row_jobs,rows,lo,n-1,h,u)
+    date_at(rows,lo,n,h,n-1)
+    proof_assert rows[lo+n-1] == h+n
+    timely_at(keys,row_jobs,rows,lo,n,n-1)
+    proof_assert rows[lo+n-1] <= keys[row_jobs[lo+n-1]]
+    if rows[lo+n-1]+keys[row_jobs[lo+n-1]] <= u {
+      proof_assert 2*(h+n) <= u
+      proof_assert clipped(h,n,u/2) == clipped(h,n-1,u/2)+1
+      proof_assert row_due_count(keys,row_jobs,rows,lo,lo+n,u) == row_due_count(keys,row_jobs,rows,lo,lo+n-1,u)+1
+    } else {
+      proof_assert row_due_count(keys,row_jobs,rows,lo,lo+n,u) == row_due_count(keys,row_jobs,rows,lo,lo+n-1,u)
+    }
+  }
+}
+
+pub predicate in_bounds(keys : FixedArray[Int], jobs : FixedArray[Int], lo : Int, hi : Int) {
+  ∀ i : Int, lo <= i && i < hi → 0 <= jobs[i] && jobs[i] < keys.length()
+}

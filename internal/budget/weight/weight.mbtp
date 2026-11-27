@@ -1,0 +1,17 @@
+pub predicate core(keys : FixedArray[Int], jobs : FixedArray[Int], lo : Int, hi : Int) {
+  ∀ i : Int, lo <= i && i < hi → 0 < keys[jobs[i]] && keys[jobs[i]] < 2*keys.length()
+}
+
+fn mass(keys : FixedArray[Int], jobs : FixedArray[Int], den : Int, lo : Int, hi : Int) -> Int {
+  @eligibility.prefix_weight(keys,jobs,den,hi)-@eligibility.prefix_weight(keys,jobs,den,lo)
+}
+
+lemma step(keys : FixedArray[Int], jobs : FixedArray[Int], den : Int, lo : Int, i : Int) where {
+  proof_require: 0 <= lo,
+  proof_require: lo <= i,
+  proof_require: keys[jobs[i]] < 2*keys.length(),
+  proof_ensure: mass(keys,jobs,den,lo,i+1) == mass(keys,jobs,den,lo,i)+den/keys[jobs[i]],
+} {
+  proof_assert @density.weight(keys,den,jobs[i]) == den/keys[jobs[i]]
+  proof_assert @eligibility.prefix_weight(keys,jobs,den,i+1) == @eligibility.prefix_weight(keys,jobs,den,i)+@density.weight(keys,den,jobs[i])
+}

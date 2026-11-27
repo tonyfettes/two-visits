@@ -1,0 +1,68 @@
+pub fn reserved_before(rows : FixedArray[Int], day : Int) -> Int { @demand.row_date_count(rows,0,rows.length(),day) }
+
+pub predicate increasing_rows(rows : FixedArray[Int]) {
+  (∀ i : Int, 0 <= i && i < rows.length() → 1 <= rows[i] && rows[i] <= 2*rows.length()) &&
+  (∀ i : Int, ∀ j : Int, 0 <= i && i < j && j < rows.length() → rows[i] < rows[j])
+}
+
+pub predicate row_permutation(jobs : FixedArray[Int], row_jobs : FixedArray[Int]) {
+  (∀ i : Int, 0 <= i && i < row_jobs.length() →
+     (∃ j : Int, 0 <= j && j < row_jobs.length() && row_jobs[i] == jobs[j])) &&
+  (∀ j : Int, 0 <= j && j < row_jobs.length() →
+     (∃ i : Int, 0 <= i && i < row_jobs.length() && row_jobs[i] == jobs[j])) &&
+  (∀ i : Int, ∀ j : Int, 0 <= i && i < j && j < row_jobs.length() → row_jobs[i] != row_jobs[j])
+}
+
+pub predicate eligible_layout(keys : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int]) {
+  ∀ i : Int, 0 <= i && i < rows.length() →
+    (0 <= row_jobs[i] && row_jobs[i] < keys.length() && rows[i] <= keys[row_jobs[i]])
+}
+
+pub predicate layout_input(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int]) {
+  keys.length() <= 1073741823 && @order.ranked_order(keys,jobs,keys.length()) &&
+  @order.positions(keys,jobs) && increasing_rows(rows) && rows.length() <= keys.length() &&
+  row_jobs.length() == rows.length() && eligible_layout(keys,rows,row_jobs) &&
+  row_permutation(jobs,row_jobs) && late_enough(keys,jobs,rows.length())
+}
+
+fn reserved_now(rows : FixedArray[Int], day : Int) -> Bool {
+  reserved_before(rows,day) < rows.length() && rows[reserved_before(rows,day)] == day+1
+}
+
+fn skeleton_id(jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], t : Int) -> Int {
+  if reserved_now(rows,t) { row_jobs[reserved_before(rows,t)] }
+  else { if t >= 2*rows.length() { jobs[t/2] } else { -1 } }
+}
+
+predicate emitted(jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], skeleton : FixedArray[Int], hi : Int) {
+  ∀ t : Int, 0 <= t && t < hi → skeleton[t] == skeleton_id(jobs,rows,row_jobs,t)
+}
+
+predicate layout_complete(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], skeleton : FixedArray[Int]) {
+  layout_input(keys,jobs,rows,row_jobs) && skeleton.length() == 2*jobs.length() && emitted(jobs,rows,row_jobs,skeleton,skeleton.length())
+}
+
+pub predicate same_reservations(skeleton : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int]) {
+  ∀ i : Int, 0 <= i && i < rows.length() → skeleton[rows[i]-1] == row_jobs[i]
+}
+
+pub predicate counts_slots(skeleton : FixedArray[Int], rows : FixedArray[Int]) {
+  ∀ u : Int, 0 <= u && u <= 2*rows.length() → @edf.free_before(skeleton,u) + reserved_before(rows,u) == u
+}
+
+predicate late_enough(keys : FixedArray[Int], jobs : FixedArray[Int], core : Int) {
+  ∀ i : Int, core <= i && i < jobs.length() → 2*i+1 <= keys[jobs[i]]
+}
+
+lemma append_day(jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], sk : FixedArray[Int], day : Int) where {
+  proof_require: emitted(jobs,rows,row_jobs,sk,day),
+  proof_require: sk[day] == skeleton_id(jobs,rows,row_jobs,day),
+  proof_ensure: emitted(jobs,rows,row_jobs,sk,day+1),
+} {}
+
+lemma rendered_at(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], sk : FixedArray[Int], t : Int) where {
+  proof_require: layout_complete(keys,jobs,rows,row_jobs,sk),
+  proof_require: 0 <= t,
+  proof_require: t < sk.length(),
+  proof_ensure: sk[t] == skeleton_id(jobs,rows,row_jobs,t),
+} {}

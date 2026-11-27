@@ -1,0 +1,21 @@
+predicate timely_visits(row : Int, free : Int, d : Int) {
+  @edf.legal_pair(d, row, free) || @edf.legal_pair(d, free, row)
+}
+
+lemma legal_matching(row : Int, free : Int, deadline : Int) where {
+  proof_require: 0 < row,
+  proof_require: 0 < free,
+  proof_require: row != free,
+  proof_require: row <= deadline,
+  proof_require: free <= row + deadline,
+  proof_ensure: timely_visits(row, free, deadline),
+} {
+  if row < free {
+    proof_assert free - row <= deadline
+    proof_assert @edf.legal_pair(deadline, row, free)
+  } else {
+    proof_assert free < row && free <= deadline
+    proof_assert row - free <= deadline
+    proof_assert @edf.legal_pair(deadline, free, row)
+  }
+}

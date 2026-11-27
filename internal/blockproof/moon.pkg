@@ -1,0 +1,11 @@
+import {
+  "tonyfettes/2-visits/internal/blockproof/jobwitness",
+  "tonyfettes/2-visits/internal/blockproof/witness",
+  "tonyfettes/2-visits/internal/tally",
+  "tonyfettes/2-visits/internal/capacity",
+  "tonyfettes/2-visits/internal/heavy",
+  "tonyfettes/2-visits/internal/heavy/geometry",
+  "tonyfettes/2-visits/natural",
+}
+
+proof_enabled = true

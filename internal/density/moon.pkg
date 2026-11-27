@@ -1,0 +1,6 @@
+import {
+  "tonyfettes/2-visits/internal/ops",
+  "tonyfettes/2-visits/natural",
+}
+
+proof_enabled = true

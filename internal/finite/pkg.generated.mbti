@@ -1,0 +1,19 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tonyfettes/2-visits/internal/finite"
+
+// Values
+pub fn hits((Int32) -> Int32, Int32, Int32) -> Bool
+
+pub fn in_range((Int32) -> Int32, Int32) -> Bool
+
+pub fn injective((Int32) -> Int32, Int32) -> Bool
+
+pub fn onto((Int32) -> Int32, Int32) -> Bool
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

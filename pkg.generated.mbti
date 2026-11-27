@@ -1,0 +1,35 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tonyfettes/2-visits"
+
+import {
+  "moonbitlang/core/debug",
+  "tonyfettes/2-visits/natural",
+}
+
+// Values
+pub fn schedule(Instance) -> FixedArray[Int32]
+
+pub fn schedule_with_cost(FixedArray[@natural.Nat]) -> ScheduleRun
+
+// Errors
+
+// Types and methods
+type Instance
+pub fn Instance::accepts(Self, FixedArray[Int32]) -> Bool
+pub fn Instance::from_deadlines(FixedArray[@natural.Nat]) -> Result[Self, InstanceError]
+
+#derive(@debug.Debug)
+pub(all) enum InstanceError {
+  NonPositiveDeadline(Int32)
+  DensityAboveOne
+  CalendarTooLarge
+}
+
+pub enum ScheduleRun {
+  Scheduled(FixedArray[Int32], @natural.Nat)
+  Failed(InstanceError, @natural.Nat)
+}
+
+// Type aliases
+
+// Traits

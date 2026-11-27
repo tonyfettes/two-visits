@@ -1,0 +1,77 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tonyfettes/2-visits/internal/runs"
+
+import {
+  "tonyfettes/2-visits/natural",
+}
+
+// Values
+pub fn bounded_interval(Int32, Int32, Int32) -> Bool
+
+pub fn cannot_both_be_heavy(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32, Int32, Int32) -> Unit
+
+pub fn canonical_suffix(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
+
+pub fn consecutive_rows(FixedArray[Int32], Int32, Int32) -> Bool
+
+pub fn core_keys(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32) -> Unit
+
+pub fn disjoint_maximal(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Unit
+
+pub fn disjoint_runs(Int32, Int32, Int32, Int32) -> Bool
+
+pub fn eligible_prefix(FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
+
+pub fn ends_run(FixedArray[Int32], Int32) -> Bool
+
+pub fn establish_core_key(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32) -> Unit
+
+pub fn establish_day(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32, Int32) -> Unit
+
+pub fn establish_run_minimum(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn find_heavy_block(FixedArray[Int32], FixedArray[@natural.Nat], @natural.Nat) -> Block
+
+pub fn found_run(FixedArray[Int32], Int32, Int32) -> Bool
+
+pub fn heavy_charge(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn increasing_weight(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn late_enough(FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
+
+pub fn maximal_run(FixedArray[Int32], Int32, Int32) -> Bool
+
+pub fn other_run(Int32, Int32, Int32, Int32) -> Bool
+
+pub fn peel_tail(FixedArray[Int32], FixedArray[Int32], FixedArray[@natural.Nat], @natural.Nat) -> Int32
+
+pub fn planning_input(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
+
+pub fn reserved_suffix(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32) -> Bool
+
+pub fn run_deadline_bounds(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32, Int32) -> Unit
+
+pub fn run_minimum(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32, Int32) -> Bool
+
+pub fn run_weight_bound(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32, Int32) -> Unit
+
+pub fn starts_run(FixedArray[Int32], Int32) -> Bool
+
+pub fn stopped_peeling(FixedArray[Int32], FixedArray[Int32], Int32) -> Bool
+
+pub fn thin_alternative(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32, Int32, Int32) -> Unit
+
+pub fn unique_choice(FixedArray[Int32], Int32, Int32) -> Bool
+
+// Errors
+
+// Types and methods
+pub struct Block {
+  start : Int32
+  stop : Int32
+}
+
+// Type aliases
+
+// Traits

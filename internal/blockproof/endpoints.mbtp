@@ -1,0 +1,38 @@
+fn segment_width(a : Int, b : Int) -> Int { b-a }
+
+predicate ordered(ds : FixedArray[Int]) {
+  ∀ i : Int, ∀ j : Int, 0 <= i && i <= j && j < ds.length() → ds[i] <= ds[j]
+}
+
+// All gaps between base and target are at least the final gap.
+lemma gap_range(ds : FixedArray[Int], last : Int, base : Int, n : Int, target : Int) where {
+  proof_decrease: segment_width(base,n),
+  proof_require: 0 <= base,
+  proof_require: base <= n,
+  proof_require: n <= target+1,
+  proof_require: target < ds.length(),
+  proof_require: ordered(ds),
+  proof_ensure: (n-base)*(last-ds[target]) <= @heavy.gap_sum(ds,last,n) - @heavy.gap_sum(ds,last,base),
+} {
+  if base < n {
+    gap_range(ds,last,base,n-1,target)
+    proof_assert ds[n-1] <= ds[target]
+    proof_assert @heavy.gap_sum(ds,last,n) == @heavy.gap_sum(ds,last,n-1) + (last-ds[n-1])
+    proof_assert (n-base)*(last-ds[target]) == (n-1-base)*(last-ds[target]) + (last-ds[target])
+  }
+}
+
+lemma gap_prefix(ds : FixedArray[Int], last : Int, n : Int, den : Int, a : @heavy.Assignment) where {
+  proof_decrease: n,
+  proof_require: 0 <= n,
+  proof_require: n <= a.large,
+  proof_require: @heavy.large_positions(ds,last,a.ranks,den,block_weight(a),block_budget(a),a.large),
+  proof_ensure: n*block_budget(a) <= @heavy.gap_sum(ds,last,n)*block_weight(a),
+} {
+  if n > 0 {
+    gap_prefix(ds,last,n-1,den,a)
+    proof_assert block_budget(a) < (last-ds[n-1])*block_weight(a)
+    proof_assert @heavy.gap_sum(ds,last,n) == @heavy.gap_sum(ds,last,n-1) + (last-ds[n-1])
+    proof_assert @heavy.gap_sum(ds,last,n)*block_weight(a) == @heavy.gap_sum(ds,last,n-1)*block_weight(a) + (last-ds[n-1])*block_weight(a)
+  }
+}

@@ -1,0 +1,41 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tonyfettes/2-visits/internal/budget/demand"
+
+// Values
+pub fn clipped(Int32, Int32, Int32) -> Int32
+
+pub fn consecutive(FixedArray[Int32], Int32, Int32, Int32) -> Bool
+
+pub fn count_dates_in(FixedArray[Int32], Int32, Int32, Int32) -> Int32
+
+pub fn count_due_in(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Int32
+
+pub fn dates(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Unit
+
+pub fn extend_consecutive(FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn extend_due(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Unit
+
+pub fn in_bounds(FixedArray[Int32], FixedArray[Int32], Int32, Int32) -> Bool
+
+pub fn prefix_demand(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Int32
+
+pub fn row_date_count(FixedArray[Int32], Int32, Int32, Int32) -> Int32
+
+pub fn row_due(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32) -> Bool
+
+pub fn row_due_count(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Int32
+
+pub fn split_dates(FixedArray[Int32], Int32, Int32, Int32, Int32) -> Unit
+
+pub fn thin_counts(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32, Int32) -> Unit
+
+pub fn timely(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32) -> Bool
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

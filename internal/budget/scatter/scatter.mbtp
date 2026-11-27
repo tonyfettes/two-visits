@@ -1,0 +1,225 @@
+lemma rank_at(ranks : FixedArray[Int], n : Int, i : Int) where {
+  proof_require: @layout.rank_table(ranks),
+  proof_require: ranks.length() == n,
+  proof_require: 0 <= i,
+  proof_require: i < n,
+  proof_ensure: 1 <= ranks[i],
+  proof_ensure: ranks[i] <= n,
+} {}
+
+lemma row_ranks(ranks : FixedArray[Int], n : Int) where {
+  proof_require: @layout.rank_table(ranks),
+  proof_require: ranks.length() == n,
+  proof_ensure: @tally.row_ranks(i => @permuted.assigned_rank(ranks,i),n),
+} {}
+
+lemma date_counts(rows : FixedArray[Int], lo : Int, hi : Int, h : Int, n : Int, u : Int) where {
+  proof_require: @demand.consecutive(rows,lo,n,h),
+  proof_require: n == hi-lo,
+  proof_require: 0 <= n,
+  proof_ensure: @demand.row_date_count(rows,lo,hi,u) == @capacity.reserved_count(h,n,u),
+} {
+  @demand.dates(rows,lo,n,h,u)
+  proof_assert lo+n == hi
+  proof_assert @demand.clipped(h,n,u) == @capacity.reserved_count(h,n,u)
+}
+
+lemma scatter_day(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
+                  ds : FixedArray[Int], a : @heavy.Assignment, den : Int, lo : Int, hi : Int, i : Int) where {
+  proof_require: @runs.planning_input(keys,order,rows,den),
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_require: ds.length() == hi-lo,
+  proof_require: @layout.copies_slice(keys,order,ds,lo,hi-lo),
+  proof_require: @heavy.assignment_valid(ds,rows[hi-1],den,a),
+  proof_require: @layout.scattered(row_jobs,order,a.ranks,lo,hi-lo),
+  proof_require: 0 <= i,
+  proof_require: i < hi-lo,
+  proof_ensure: rows[lo+a.ranks[i]-1] == rows[hi-1]-(hi-lo)+a.ranks[i],
+  proof_ensure: keys[row_jobs[lo+a.ranks[i]-1]] == ds[i],
+} {
+  proof_assert @layout.ranked_assignment(ds,rows[hi-1],den,a)
+  proof_assert @layout.rank_table(a.ranks)
+  proof_assert a.ranks.length() == hi-lo
+  rank_at(a.ranks,hi-lo,i)
+  @runs.establish_day(keys,order,rows,den,lo,hi,lo+a.ranks[i]-1)
+  proof_assert row_jobs[lo+a.ranks[i]-1] == order[lo+i]
+  proof_assert ds[i] == keys[order[lo+i]]
+}
+
+lemma date_at_index(rows : FixedArray[Int], lo : Int, hi : Int, i : Int) where {
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_require: 0 <= i,
+  proof_require: i < hi-lo,
+  proof_ensure: rows[lo+i] == rows[hi-1]-(hi-lo)+i+1,
+} {
+  proof_assert rows[lo+i] == rows[lo]+i
+  proof_assert rows[hi-1] == rows[lo]+(hi-1)-lo
+}
+
+lemma linear_dates(rows : FixedArray[Int], lo : Int, hi : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_require: 0 <= n,
+  proof_require: n <= hi-lo,
+  proof_ensure: @demand.consecutive(rows,lo,n,rows[hi-1]-(hi-lo)),
+} {
+  if n > 0 {
+    linear_dates(rows,lo,hi,n-1)
+    date_at_index(rows,lo,hi,n-1)
+    @demand.extend_consecutive(rows,lo,n,rows[hi-1]-(hi-lo))
+  }
+}
+
+predicate aligns(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], ds : FixedArray[Int], ranks : FixedArray[Int], lo : Int, h : Int, i : Int) {
+  rows[lo+ranks[i]-1] == h+ranks[i] && keys[row_jobs[lo+ranks[i]-1]] == ds[i]
+}
+
+lemma extend_at(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], ds : FixedArray[Int], ranks : FixedArray[Int], lo : Int, h : Int, n : Int, i : Int) where {
+  proof_require: @permuted.consistent(keys,row_jobs,rows,ds,ranks,lo,h,n-1),
+  proof_require: aligns(keys,row_jobs,rows,ds,ranks,lo,h,n-1),
+  proof_require: 0 <= i,
+  proof_require: i < n,
+  proof_ensure: aligns(keys,row_jobs,rows,ds,ranks,lo,h,i),
+} {
+  if i != n-1 {
+    proof_assert i < n-1
+    proof_assert rows[lo+ranks[i]-1] == h+ranks[i]
+    proof_assert keys[row_jobs[lo+ranks[i]-1]] == ds[i]
+  }
+}
+
+lemma next_consistent(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], ds : FixedArray[Int], ranks : FixedArray[Int], lo : Int, h : Int, n : Int) where {
+  proof_require: @permuted.consistent(keys,row_jobs,rows,ds,ranks,lo,h,n-1),
+  proof_require: rows[lo+ranks[n-1]-1] == h+ranks[n-1],
+  proof_require: keys[row_jobs[lo+ranks[n-1]-1]] == ds[n-1],
+  proof_ensure: @permuted.consistent(keys,row_jobs,rows,ds,ranks,lo,h,n),
+} {
+  proof_assert aligns(keys,row_jobs,rows,ds,ranks,lo,h,n-1)
+  proof_assert ∀ i : Int, 0 <= i && i < n → aligns(keys,row_jobs,rows,ds,ranks,lo,h,i)
+}
+
+lemma consistent_prefix(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
+                       ds : FixedArray[Int], a : @heavy.Assignment, den : Int, lo : Int, hi : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: @runs.planning_input(keys,order,rows,den),
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_require: ds.length() == hi-lo,
+  proof_require: @layout.copies_slice(keys,order,ds,lo,hi-lo),
+  proof_require: @heavy.assignment_valid(ds,rows[hi-1],den,a),
+  proof_require: @layout.scattered(row_jobs,order,a.ranks,lo,hi-lo),
+  proof_require: 0 <= n,
+  proof_require: n <= ds.length(),
+  proof_ensure: @permuted.consistent(keys,row_jobs,rows,ds,a.ranks,lo,rows[hi-1]-(hi-lo),n),
+} {
+  if n > 0 {
+    consistent_prefix(keys,row_jobs,rows,order,ds,a,den,lo,hi,n-1)
+    scatter_day(keys,row_jobs,rows,order,ds,a,den,lo,hi,n-1)
+    next_consistent(keys,row_jobs,rows,ds,a.ranks,lo,rows[hi-1]-(hi-lo),n)
+  }
+}
+
+lemma block_total(keys : FixedArray[Int], order : FixedArray[Int], ds : FixedArray[Int], den : Int, lo : Int, hi : Int) where {
+  proof_require: ds.length() == hi-lo,
+  proof_require: @layout.same_slice_weight(keys,order,ds,den,lo,hi-lo),
+  proof_ensure: @heavy.weights(ds,den,ds.length()) == @model.block_weight(keys,order,den,lo,hi),
+} {
+  proof_assert lo+(hi-lo) == hi
+  proof_assert @heavy.weights(ds,den,hi-lo) == @eligibility.prefix_weight(keys,order,den,lo+(hi-lo)) - @eligibility.prefix_weight(keys,order,den,lo)
+  proof_assert @heavy.weights(ds,den,ds.length()) == @heavy.weights(ds,den,hi-lo)
+  proof_assert @eligibility.prefix_weight(keys,order,den,hi) == @eligibility.prefix_weight(keys,order,den,lo+(hi-lo))
+  proof_assert @model.block_weight(keys,order,den,lo,hi) == @eligibility.prefix_weight(keys,order,den,hi) - @eligibility.prefix_weight(keys,order,den,lo)
+}
+
+// Native mathematical equality permits substitution before the nonlinear terms are expanded.
+#proof_import("int.Int")
+predicate same_int(a : Int, b : Int) = "(=)"
+
+lemma assigned_weight(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment) where {
+  proof_require: @heavy.assignment_valid(ds,last,den,a),
+  proof_ensure: same_int(@natural.value(a.weight), @heavy.weights(ds,den,ds.length())),
+} {}
+
+lemma assigned_block_total(keys : FixedArray[Int], order : FixedArray[Int], ds : FixedArray[Int], a : @heavy.Assignment, last : Int, den : Int, lo : Int, hi : Int) where {
+  proof_require: ds.length() == hi-lo,
+  proof_require: @layout.same_slice_weight(keys,order,ds,den,lo,hi-lo),
+  proof_require: @heavy.assignment_valid(ds,last,den,a),
+  proof_ensure: same_int(@natural.value(a.weight),@model.block_weight(keys,order,den,lo,hi)),
+} {
+  block_total(keys,order,ds,den,lo,hi)
+  assigned_weight(ds,last,den,a)
+}
+
+lemma finish_values(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
+                  ds : FixedArray[Int], a : @heavy.Assignment, den : Int, lo : Int, hi : Int, u : Int, dates : Int, due : Int, weight : Int) where {
+  proof_require: 0 < hi,
+  proof_require: hi <= rows.length(),
+  proof_require: @blockproof.covers_cutoff(ds,rows[hi-1],den,a,u),
+  proof_require: same_int(dates,@capacity.reserved_count(rows[hi-1]-ds.length(),ds.length(),u)),
+  proof_require: same_int(due,@blockproof.assigned_due(ds,rows[hi-1],a,u)),
+  proof_require: same_int(weight,@natural.value(a.weight)),
+  proof_require: same_int(dates,@demand.row_date_count(rows,lo,hi,u)),
+  proof_require: same_int(due,@demand.row_due_count(keys,row_jobs,rows,lo,hi,u)),
+  proof_require: same_int(weight,@model.block_weight(keys,order,den,lo,hi)),
+  proof_ensure: @model.heavy_paid_at(keys,row_jobs,rows,order,den,lo,hi,u),
+} {
+  proof_assert same_int(@model.prefix_demand(keys,row_jobs,rows,lo,hi,u),dates+due)
+  @blockproof.specialize_cutoff(ds,rows[hi-1],den,a,u,dates,due,weight)
+  @model.fund_heavy_day(keys,row_jobs,rows,order,den,lo,hi,u,dates+due,weight)
+}
+
+lemma counts_cutoffs(ds : FixedArray[Int], last : Int, a : @heavy.Assignment, u : Int) where {
+  proof_ensure: @permuted.count_jobs(ds,last-ds.length(),a.ranks,u,ds.length()) == @blockproof.assigned_due(ds,last,a,u),
+} {
+  proof_assert last-ds.length()+ds.length() == last
+}
+
+lemma scattered_capacity_at(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
+                            ds : FixedArray[Int], a : @heavy.Assignment, den : Int, lo : Int, hi : Int, u : Int) where {
+  proof_require: @runs.planning_input(keys,order,rows,den),
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_require: ds.length() == hi-lo,
+  proof_require: @layout.copies_slice(keys,order,ds,lo,hi-lo),
+  proof_require: @heavy.admissible(ds,rows[hi-1],den),
+  proof_require: @heavy.assignment_valid(ds,rows[hi-1],den,a),
+  proof_require: @layout.scattered(row_jobs,order,a.ranks,lo,hi-lo),
+  proof_require: 0 <= u,
+  proof_ensure: @model.heavy_paid_at(keys,row_jobs,rows,order,den,lo,hi,u),
+} {
+  @layout.establish_slice_weight(keys,order,rows,ds,den,lo,hi-lo)
+  proof_assert @layout.same_slice_weight(keys,order,ds,den,lo,hi-lo)
+  assigned_block_total(keys,order,ds,a,rows[hi-1],den,lo,hi)
+  proof_assert @layout.ranked_assignment(ds,rows[hi-1],den,a)
+  proof_assert @layout.rank_table(a.ranks)
+  row_ranks(a.ranks,ds.length())
+  linear_dates(rows,lo,hi,ds.length())
+  date_counts(rows,lo,hi,rows[hi-1]-ds.length(),ds.length(),u)
+  consistent_prefix(keys,row_jobs,rows,order,ds,a,den,lo,hi,ds.length())
+  @permuted.compare_layout(keys,row_jobs,rows,ds,a.ranks,lo,rows[hi-1]-ds.length(),u)
+  counts_cutoffs(ds,rows[hi-1],a,u)
+  proof_assert @demand.row_due_count(keys,row_jobs,rows,lo,hi,u) == @blockproof.assigned_due(ds,rows[hi-1],a,u)
+  @blockproof.establish_cutoff(ds,rows[hi-1],den,a,u)
+  proof_assert @blockproof.covers_cutoff(ds,rows[hi-1],den,a,u)
+  proof_assert 0 <= @natural.value(a.weight) && @natural.value(a.weight) <= den
+  finish_values(keys,row_jobs,rows,order,ds,a,den,lo,hi,u,@demand.count_dates_in(rows,lo,hi,u),@permuted.observe_count(ds,rows[hi-1]-ds.length(),a.ranks,u),@natural.to_bounded_int(a.weight,den))
+}
+
+pub lemma scattered_share(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
+                      ds : FixedArray[Int], a : @heavy.Assignment, den : Int, lo : Int, hi : Int) where {
+  proof_require: @runs.planning_input(keys,order,rows,den),
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_require: ds.length() == hi-lo,
+  proof_require: @layout.copies_slice(keys,order,ds,lo,hi-lo),
+  proof_require: @heavy.admissible(ds,rows[hi-1],den),
+  proof_require: @heavy.assignment_valid(ds,rows[hi-1],den,a),
+  proof_require: @layout.scattered(row_jobs,order,a.ranks,lo,hi-lo),
+  proof_ensure: @model.heavy_share(keys,row_jobs,rows,order,den,lo,hi),
+} {}
+
+
+pub predicate heavy_share(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int],
+                      order : FixedArray[Int], den : Int, start : Int, stop : Int) { @model.heavy_share(keys,row_jobs,rows,order,den,start,stop) }
+
+pub predicate scatter_funded(keys : FixedArray[Int], row_jobs : FixedArray[Int], rows : FixedArray[Int], order : FixedArray[Int],
+  ds : FixedArray[Int], a : @heavy.Assignment, den : Int, lo : Int, hi : Int) {
+  @layout.copies_slice(keys,order,ds,lo,hi-lo) && @layout.scattered(row_jobs,order,a.ranks,lo,hi-lo) && heavy_share(keys,row_jobs,rows,order,den,lo,hi)
+}

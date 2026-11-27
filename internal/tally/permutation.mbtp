@@ -1,0 +1,92 @@
+// Restrict the count to ranks up to q. The Boolean argument lets the same
+// induction count a predicate and its complement without changing the map.
+predicate selected(rank : (Int) -> Int, mark : (Int) -> Bool, yes : Bool, q : Int, i : Int) {
+  rank(i) <= q && mark(rank(i)) == yes
+}
+
+fn marked_ranks(rank : (Int) -> Int, mark : (Int) -> Bool, yes : Bool, q : Int, m : Int) -> Int {
+  count_if(i => selected(rank,mark,yes,q,i),0,m)
+}
+
+fn marked_values(mark : (Int) -> Bool, yes : Bool, q : Int) -> Int {
+  count_if(i => mark(i) == yes,1,q+1)
+}
+
+lemma marked_step(rank : (Int) -> Int, mark : (Int) -> Bool, yes : Bool, m : Int, q : Int) where {
+  proof_decrease: m,
+  proof_require: 0 <= m,
+  proof_ensure: marked_ranks(rank,mark,yes,q,m) <= marked_ranks(rank,mark,yes,q-1,m) + count_if(i => rank(i) == q,0,m),
+} {
+  if m > 0 {
+    marked_step(rank,mark,yes,m-1,q)
+    if rank(m-1) != q {
+      proof_assert selected(rank,mark,yes,q,m-1) == selected(rank,mark,yes,q-1,m-1)
+    }
+  }
+}
+
+lemma marked_rank_bound(rank : (Int) -> Int, mark : (Int) -> Bool, yes : Bool, m : Int, q : Int) where {
+  proof_decrease: q,
+  proof_require: 0 <= m,
+  proof_require: 0 <= q,
+  proof_require: row_ranks(rank,m),
+  proof_ensure: marked_ranks(rank,mark,yes,q,m) <= marked_values(mark,yes,q),
+} {
+  if q > 0 {
+    marked_rank_bound(rank,mark,yes,m,q-1)
+    if mark(q) == yes {
+      one_rank(rank,m,q)
+      marked_step(rank,mark,yes,m,q)
+      proof_assert marked_values(mark,yes,q) == marked_values(mark,yes,q-1) + 1
+    } else {
+      proof_assert marked_ranks(rank,mark,yes,q,m) == marked_ranks(rank,mark,yes,q-1,m)
+    }
+  } else {
+    proof_assert marked_ranks(rank,mark,yes,0,m) == 0
+  }
+}
+
+lemma complement_ranks(rank : (Int) -> Int, mark : (Int) -> Bool, m : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: row_ranks(rank,m),
+  proof_require: 0 <= n,
+  proof_require: n <= m,
+  proof_ensure: marked_ranks(rank,mark,true,m,n) + marked_ranks(rank,mark,false,m,n) == n,
+} {
+  if n > 0 {
+    complement_ranks(rank,mark,m,n-1)
+    proof_assert 1 <= rank(n-1) && rank(n-1) <= m
+    if mark(rank(n-1)) {
+      proof_assert selected(rank,mark,true,m,n-1)
+    } else {
+      proof_assert selected(rank,mark,false,m,n-1)
+    }
+  }
+}
+
+lemma complement_values(mark : (Int) -> Bool, m : Int) where {
+  proof_decrease: m,
+  proof_require: 0 <= m,
+  proof_ensure: marked_values(mark,true,m)+marked_values(mark,false,m) == m,
+} {
+  if m > 0 { complement_values(mark,m-1) }
+}
+
+pub predicate same_marked_count(rank : (Int) -> Int, mark : (Int) -> Bool, m : Int) {
+  count_if(i => mark(rank(i)),0,m) == count_if(mark,1,m+1)
+}
+
+pub lemma permuted_count(rank : (Int) -> Int, mark : (Int) -> Bool, m : Int) where {
+  proof_require: 0 <= m,
+  proof_require: row_ranks(rank,m),
+  proof_ensure: count_if(i => mark(rank(i)),0,m) == count_if(mark,1,m+1),
+  proof_ensure: same_marked_count(rank,mark,m),
+} {
+  marked_rank_bound(rank,mark,true,m,m)
+  marked_rank_bound(rank,mark,false,m,m)
+  complement_ranks(rank,mark,m,m)
+  complement_values(mark,m)
+  proof_assert marked_ranks(rank,mark,true,m,m) == marked_values(mark,true,m)
+  proof_assert marked_ranks(rank,mark,true,m,m) == count_if(i => mark(rank(i)),0,m)
+  proof_assert marked_values(mark,true,m) == count_if(mark,1,m+1)
+}

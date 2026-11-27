@@ -1,0 +1,40 @@
+// A violating endpoint pair can be named explicitly even when the two
+// endpoint functions contain nonlinear arithmetic.
+#proof_import("set.Set")
+fn pick_index(p : (Int) -> Bool) -> Int = "pick"
+
+#proof_import("set.Set")
+predicate empty_selection(p : (Int) -> Bool) = "is_empty"
+
+pub predicate bad_pair(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int, i : Int, j : Int) {
+  0 <= i && i+k <= j && j < n && !@capacity.apart_at(ep,gap,i,j)
+}
+
+predicate bad_column(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int, j : Int) {
+  ∃ i : Int, bad_pair(ep,gap,k,n,i,j)
+}
+
+pub fn bad_right(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int) -> Int {
+  pick_index(j => bad_column(ep,gap,k,n,j))
+}
+
+pub fn bad_left(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int) -> Int {
+  pick_index(i => bad_pair(ep,gap,k,n,i,bad_right(ep,gap,k,n)))
+}
+
+predicate has_bad_pair(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int) { !@capacity.raw_separation(ep,gap,k,n) }
+
+pub lemma exhibit_bad_pair(ep : (Int) -> Int, gap : (Int) -> Int, k : Int, n : Int) where {
+  proof_require: has_bad_pair(ep,gap,k,n),
+  proof_require: 0 <= k,
+  proof_ensure: bad_pair(ep,gap,k,n,bad_left(ep,gap,k,n),bad_right(ep,gap,k,n)),
+  proof_ensure: 0 <= bad_left(ep,gap,k,n),
+  proof_ensure: 0 <= bad_right(ep,gap,k,n),
+} {
+  proof_assert ∃ j : Int, bad_column(ep,gap,k,n,j)
+  proof_assert !empty_selection(j => bad_column(ep,gap,k,n,j))
+  proof_assert bad_column(ep,gap,k,n,bad_right(ep,gap,k,n))
+  proof_assert !empty_selection(i => bad_pair(ep,gap,k,n,i,bad_right(ep,gap,k,n)))
+  proof_assert bad_pair(ep,gap,k,n,bad_left(ep,gap,k,n),bad_right(ep,gap,k,n))
+  proof_assert bad_left(ep,gap,k,n)+k <= bad_right(ep,gap,k,n)
+}

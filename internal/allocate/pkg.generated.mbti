@@ -1,0 +1,17 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tonyfettes/2-visits/internal/allocate"
+
+import {
+  "tonyfettes/2-visits/natural",
+}
+
+// Values
+pub fn assign_rows(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], @natural.Nat, FixedArray[@natural.Nat], @natural.Nat) -> FixedArray[Int32]
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,41 @@
+pub predicate legal_pair(d : Int, a : Int, b : Int) {
+  1 <= a && a < b && a <= d && b - a <= d
+}
+
+pub predicate is_visit(t : Int, a : Int, b : Int) { a == t + 1 || b == t + 1 }
+
+pub predicate covers_prefix(word : FixedArray[Int], first : FixedArray[Int],
+                        second : FixedArray[Int], limit : Int) {
+  ∀ t : Int, 0 <= t && t < limit →
+    (0 <= word[t] && word[t] < first.length() &&
+     is_visit(t, first[word[t]], second[word[t]]))
+}
+
+pub predicate visits_meet_deadline(d : Int, word : FixedArray[Int], j : Int, a : Int, b : Int) {
+  legal_pair(d, a, b) && b <= word.length() &&
+  word[a - 1] == j && word[b - 1] == j &&
+  (∀ t : Int, 0 <= t && t < word.length() && word[t] == j →
+    is_visit(t, a, b))
+}
+
+pub predicate has_pair(ds : FixedArray[Int], word : FixedArray[Int], j : Int, a : Int, b : Int) {
+  visits_meet_deadline(ds[j], word, j, a, b)
+}
+
+pub predicate job_has_pair(ds : FixedArray[Int], word : FixedArray[Int], j : Int) {
+  ∃ a : Int, ∃ b : Int, has_pair(ds, word, j, a, b)
+}
+
+pub predicate all_have_pairs(ds : FixedArray[Int], word : FixedArray[Int], limit : Int) {
+  ∀ j : Int, 0 <= j && j < limit → job_has_pair(ds, word, j)
+}
+
+pub predicate ids_in_range(word : FixedArray[Int], n : Int) {
+  ∀ t : Int, 0 <= t && t < word.length() → (0 <= word[t] && word[t] < n)
+}
+
+pub predicate legal_calendar(ds : FixedArray[Int], word : FixedArray[Int]) {
+  word.length() == 2 * ds.length() &&
+  ids_in_range(word, ds.length()) &&
+  all_have_pairs(ds, word, ds.length())
+}

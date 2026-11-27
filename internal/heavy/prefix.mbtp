@@ -1,0 +1,20 @@
+pub lemma sum_steps(ds : FixedArray[Int], last : Int, k : Int, i : Int) where {
+  proof_require: 0 <= i,
+  proof_ensure: weights(ds,k,i+1) == weights(ds,k,i) + weight(ds,k,i),
+  proof_ensure: gap_sum(ds,last,i+1) == gap_sum(ds,last,i) + (last - ds[i]),
+} {
+}
+
+pub lemma active_gap(ds : FixedArray[Int], last : Int, k : Int, i : Int, w : Int, b : Int) where {
+  proof_require: admissible(ds,last,k),
+  proof_require: 0 <= i,
+  proof_require: i < ds.length(),
+  proof_require: w == weights(ds,k,ds.length()),
+  proof_require: b == gap_budget(ds,last,k,ds.length()),
+  proof_require: (last-ds[i])*w > b,
+  proof_ensure: 0 < b,
+  proof_ensure: b < (last-ds[i])*k,
+  proof_ensure: 0 <= endpoint(ds,last,k,b,i),
+  proof_ensure: endpoint(ds,last,k,b,i) <= ds[i],
+} {
+}

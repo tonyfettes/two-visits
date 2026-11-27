@@ -1,0 +1,22 @@
+lemma deadline_terms(ds : FixedArray[Int], last : Int, den : Int, i : Int) where {
+  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: 0 <= i,
+  proof_require: i < ds.length(),
+  proof_ensure: 0 < ds[i],
+  proof_ensure: ds[i] <= last,
+  proof_ensure: den == ds[i]*@heavy.weight(ds,den,i),
+  proof_ensure: 0 < @heavy.weight(ds,den,i),
+} {
+  proof_assert ds.length() <= last
+  proof_assert last-ds.length()+i+1 <= ds[i] && ds[i] <= last
+  proof_assert den == ds[i]*@heavy.weight(ds,den,i)
+}
+
+lemma active_budget(ds : FixedArray[Int], last : Int, den : Int, a : @heavy.Assignment) where {
+  proof_require: @heavy.admissible(ds,last,den),
+  proof_require: @heavy.assignment_valid(ds,last,den,a),
+  proof_require: 0 < a.large,
+  proof_ensure: 0 < block_budget(a),
+} {
+  @heavy.establish_positive_budget(ds,last,den,a)
+}

@@ -1,0 +1,97 @@
+#proof_import("int.SumParam")
+fn sum_weight(f : (ScaledDeadlines, Int) -> Int, x : ScaledDeadlines, lo : Int, hi : Int) -> Int = "sum"
+
+pub fn weight(ds : FixedArray[Int], k : Int, i : Int) -> Int { k / ds[i] }
+
+fn term(p : ScaledDeadlines, i : Int) -> Int { weight(p.ds,p.k,i) }
+
+pub fn weights(ds : FixedArray[Int], k : Int, n : Int) -> Int {
+  sum_weight(term, ScaledDeadlines::{ ds, k }, 0, n)
+}
+
+#proof_import("array.ArraySum")
+fn deadline_sum(ds : FixedArray[Int], lo : Int, hi : Int) -> Int = "sum"
+
+pub fn gap_sum(ds : FixedArray[Int], last : Int, n : Int) -> Int {
+  last*n - deadline_sum(ds,0,n)
+}
+
+pub fn gap_budget(ds : FixedArray[Int], last : Int, k : Int, n : Int) -> Int {
+  last * weights(ds,k,n) - n*k
+}
+
+pub predicate admissible(ds : FixedArray[Int], last : Int, k : Int) {
+  ds.length() <= last && k > 0 && weights(ds, k, ds.length()) <= k &&
+  (∀ i : Int, 0 <= i && i < ds.length() →
+    (last - ds.length() + i + 1 <= ds[i] && ds[i] <= last && k == ds[i] * weight(ds, k, i))) &&
+  (∀ i : Int, ∀ j : Int, 0 <= i && i <= j && j < ds.length() → ds[i] <= ds[j])
+}
+
+pub fn endpoint(ds : FixedArray[Int], last : Int, k : Int, b : Int, i : Int) -> Int {
+  (k * gap_sum(ds, last, i + 1) + b - 1) / b
+}
+
+pub predicate fits(ds : FixedArray[Int], last : Int, ranks : FixedArray[Int], n : Int) {
+  ∀ i : Int, 0 <= i && i < n →
+    (1 <= ranks[i] && ranks[i] <= ds.length() && last - ds.length() + ranks[i] <= ds[i])
+}
+
+pub predicate distinct(ranks : FixedArray[Int], n : Int) {
+  ∀ i : Int, ∀ j : Int, 0 <= i && i < j && j < n → ranks[i] != ranks[j]
+}
+
+pub predicate increasing(ranks : FixedArray[Int], n : Int) {
+  ∀ i : Int, ∀ j : Int, 0 <= i && i <= j && j < n → ranks[i] + j - i <= ranks[j]
+}
+
+pub predicate large_positions(ds : FixedArray[Int], last : Int, ranks : FixedArray[Int],
+                             k : Int, w : Int, b : Int, n : Int) {
+  ∀ i : Int, 0 <= i && i < n →
+    ((last - ds[i]) * w > b &&
+     ranks[i] == desired_rank(ds,last,k,b,i))
+}
+
+fn larger(a : Int, b : Int) -> Int { if a > b { a } else { b } }
+
+pub predicate remaining_small(ds : FixedArray[Int], last : Int, w : Int, b : Int, n : Int) {
+  ∀ i : Int, n <= i && i < ds.length() → (last - ds[i]) * w <= b
+}
+
+pub fn desired_rank(ds : FixedArray[Int], last : Int, k : Int, b : Int, i : Int) -> Int {
+  larger(i + 1, endpoint(ds,last,k,b,i) - (last-ds.length()))
+}
+
+pub predicate classified(ds : FixedArray[Int], last : Int, k : Int, w : Int, b : Int) {
+  admissible(ds,last,k) && w == weights(ds,k,ds.length()) && b == gap_budget(ds,last,k,ds.length())
+}
+
+pub predicate large_at(ds : FixedArray[Int], last : Int, w : Int, b : Int, i : Int) {
+  (last-ds[i])*w > b
+}
+
+pub predicate prefix_amount(ds : FixedArray[Int], last : Int, i : Int, p : Int) {
+  p == gap_sum(ds,last,i)
+}
+
+pub predicate step_allowed(ds : FixedArray[Int], last : Int, k : Int, w : Int, b : Int, i : Int) {
+  large_at(ds,last,w,b,i) && b > 0 &&
+  0 <= endpoint(ds,last,k,b,i) && endpoint(ds,last,k,b,i) <= ds[i] &&
+  follows_previous(ds,last,k,b,i)
+}
+
+pub predicate follows_previous(ds : FixedArray[Int], last : Int, k : Int, b : Int, i : Int) {
+  i > 0 → desired_rank(ds,last,k,b,i-1) < desired_rank(ds,last,k,b,i)
+}
+
+pub predicate placed(ds : FixedArray[Int], last : Int, k : Int, w : Int, b : Int,
+                 ranks : FixedArray[Int], n : Int) {
+  fits(ds,last,ranks,n) && increasing(ranks,n) && large_positions(ds,last,ranks,k,w,b,n)
+}
+
+pub predicate available_steps(ds : FixedArray[Int], last : Int, k : Int, w : Int, b : Int, n : Int) {
+  ∀ i : Int, 0 <= i && i < n → step_allowed(ds,last,k,w,b,i)
+}
+
+pub predicate classified_prefix(ds : FixedArray[Int], last : Int, k : Int, w : Int, b : Int, n : Int) {
+  0 <= n && n <= ds.length() && available_steps(ds,last,k,w,b,n) && remaining_small(ds,last,w,b,n)
+}

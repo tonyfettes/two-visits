@@ -1,0 +1,77 @@
+predicate classifies_input(raw : FixedArray[@natural.Nat], result : Validation) {
+  match result {
+    Accepted(instance) => @density.valid_instance(raw,instance.deadlines,@natural.value(instance.scale))
+    Rejected(CalendarTooLarge) => raw.length() > 1073741823
+    Rejected(NonPositiveDeadline(i)) =>
+      0 <= i && i < raw.length() && @natural.value(raw[i]) == 0 &&
+      @density.positive_prefix(raw, i)
+    Rejected(DensityAboveOne) =>
+      @density.positive_prefix(raw, raw.length()) && @density.classifies_density(raw, false)
+  }
+}
+
+lemma checked_calendar_for_input(raw : FixedArray[@natural.Nat], instance : Instance, word : FixedArray[Int]) where {
+  proof_require: @density.valid_instance(raw,instance.deadlines,@natural.value(instance.scale)),
+  proof_require: @edf.legal_calendar(instance.deadlines,word),
+  proof_ensure: @original.legal_for_input(raw,word),
+} {
+  @original.establish_calendar(raw,instance.deadlines,word)
+}
+
+predicate meets_original_inputs(instance : Instance, word : FixedArray[Int]) {
+  ∀ raw : FixedArray[@natural.Nat], @density.valid_instance(raw,instance.deadlines,@natural.value(instance.scale)) → @original.legal_for_input(raw,word)
+}
+
+// Every successful validation exposes the precondition of schedule. For an
+// admissible raw input the other validation arms are impossible.
+predicate accepted_input(result : Validation) {
+  match result {
+    Accepted(_) => true
+    Rejected(_) => false
+  }
+}
+
+lemma density_one_accepted(raw : FixedArray[@natural.Nat], outcome : Validation) where {
+  proof_require: classifies_input(raw,outcome),
+  proof_require: raw.length() <= 1073741823,
+  proof_require: @density.positive_prefix(raw,raw.length()),
+  proof_require: @density.classifies_density(raw,true),
+  proof_ensure: accepted_input(outcome),
+} {
+  proof_assert @density.classifies_density(raw,false) == false
+  match outcome {
+    Accepted(_) => ()
+    Rejected(reason) => match reason {
+      NonPositiveDeadline(i) => { proof_assert 0 < @natural.value(raw[i]) }
+      DensityAboveOne => { proof_assert @density.classifies_density(raw,false) }
+      CalendarTooLarge => { proof_assert raw.length() > 1073741823 }
+    }
+  }
+}
+
+fn run_cost(result : ScheduleRun) -> Int {
+  match result {
+    Scheduled(_, cost) => @natural.value(cost)
+    Failed(_, cost) => @natural.value(cost)
+  }
+}
+
+predicate admissible_input(raw : FixedArray[@natural.Nat]) {
+  raw.length() <= 1073741823 && @density.positive_prefix(raw, raw.length()) &&
+  @density.classifies_density(raw, true)
+}
+
+predicate checked_run(raw : FixedArray[@natural.Nat], result : ScheduleRun) {
+  match result {
+    Scheduled(word, _) => admissible_input(raw) && @original.legal_for_input(raw, word)
+    Failed(reason, _) => classifies_input(raw, Rejected(reason)) && !admissible_input(raw)
+  }
+}
+
+lemma measured_bound(n : Int, cost : @natural.Nat) where {
+  proof_require: 0 <= n,
+  proof_require: @natural.value(cost) <= 1024 * n + 512,
+  proof_ensure: @work.bounded(n, @natural.value(cost)),
+} {
+  @work.establish_natural_bound(n, cost)
+}

@@ -1,0 +1,77 @@
+// The insertion point of day t divides the reserved dates into two ranges.
+predicate boundary(rows : FixedArray[Int], t : Int, r : Int) {
+  0 <= r && r <= rows.length() &&
+  (∀ j : Int, 0 <= j && j < r → rows[j] <= t) &&
+  (∀ j : Int, r <= j && j < rows.length() → t < rows[j])
+}
+
+lemma boundary_count(rows : FixedArray[Int], t : Int, r : Int) where {
+  proof_require: boundary(rows,t,r),
+  proof_ensure: reserved_before(rows,t) == r,
+} {
+  @demand.split_dates(rows,0,r,rows.length(),t)
+  proof_assert @demand.row_date_count(rows,0,r,t) == r
+  proof_assert @demand.row_date_count(rows,r,rows.length(),t) == 0
+}
+
+lemma step_boundary(rows : FixedArray[Int], t : Int, r : Int) where {
+  proof_require: increasing_rows(rows),
+  proof_require: boundary(rows,t,r),
+  proof_ensure: boundary(rows,t+1,r + reservation_increment(rows,t)),
+} {
+  boundary_count(rows,t,r)
+  if r < rows.length() && rows[r] == t+1 {
+    proof_assert ∀ j : Int, r < j && j < rows.length() → rows[r] < rows[j]
+    proof_assert boundary(rows,t+1,r+1)
+  } else {
+    proof_assert ∀ j : Int, r <= j && j < rows.length() → t+1 < rows[j]
+    proof_assert boundary(rows,t+1,r)
+  }
+}
+
+fn reservation_increment(rows : FixedArray[Int], t : Int) -> Int {
+  if reserved_now(rows,t) { 1 } else { 0 }
+}
+
+lemma count_boundary(rows : FixedArray[Int], t : Int) where {
+  proof_decrease: t,
+  proof_require: increasing_rows(rows),
+  proof_require: 0 <= t,
+  proof_ensure: boundary(rows,t,reserved_before(rows,t)),
+} {
+  if t == 0 {
+    proof_assert boundary(rows,0,0)
+    boundary_count(rows,0,0)
+  } else {
+    count_boundary(rows,t-1)
+    proof_assert boundary(rows,t,reserved_before(rows,t-1)+reservation_increment(rows,t-1))
+  }
+}
+
+lemma step_count(rows : FixedArray[Int], t : Int) where {
+  proof_require: increasing_rows(rows),
+  proof_require: 0 <= t,
+  proof_ensure: reserved_before(rows,t+1) == reserved_before(rows,t) + reservation_increment(rows,t),
+} {
+  count_boundary(rows,t)
+  proof_assert boundary(rows,t+1,reserved_before(rows,t)+reservation_increment(rows,t))
+}
+
+lemma at_row(rows : FixedArray[Int], i : Int) where {
+  proof_require: increasing_rows(rows),
+  proof_require: 0 <= i,
+  proof_require: i < rows.length(),
+  proof_ensure: reserved_before(rows,rows[i]-1) == i,
+  proof_ensure: reserved_now(rows,rows[i]-1),
+} {
+  proof_assert boundary(rows,rows[i]-1,i)
+}
+
+lemma after_core(rows : FixedArray[Int], day : Int) where {
+  proof_require: increasing_rows(rows),
+  proof_require: 2*rows.length() <= day,
+  proof_ensure: reserved_before(rows,day) == rows.length(),
+  proof_ensure: reserved_now(rows,day) == false,
+} {
+  proof_assert boundary(rows,day,rows.length())
+}

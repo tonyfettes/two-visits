@@ -1,0 +1,84 @@
+#proof_import("int.Sum")
+pub fn sum_terms(w : (Int) -> Int, lo : Int, hi : Int) -> Int = "sum"
+
+pub fn scaled_weight(ds : FixedArray[@natural.Nat], k : Int, i : Int) -> Int {
+  k / @natural.value(ds[i])
+}
+
+pub fn weight_sum(ds : FixedArray[@natural.Nat], k : Int, hi : Int) -> Int {
+  sum_terms(i => scaled_weight(ds, k, i), 0, hi)
+}
+
+pub predicate is_multiple(k : Int, d : Int) {
+  0 < d && 0 < k && k == d * (k / d)
+}
+
+pub predicate common_den(ds : FixedArray[@natural.Nat], hi : Int, k : Int) {
+  0 < k && (∀ j : Int, 0 <= j && j < hi → is_multiple(k, @natural.value(ds[j])))
+}
+
+pub predicate classifies_density(ds : FixedArray[@natural.Nat], accepts : Bool) {
+  ∃ k : Int, common_den(ds, ds.length(), k) && accepts == (weight_sum(ds, k, ds.length()) <= k)
+}
+
+lemma product_multiple(k : Int, d : Int) where {
+  proof_require: 0 < k,
+  proof_require: 0 < d,
+  proof_ensure: is_multiple(k * d, d),
+} {
+  proof_assert (k * d) / d == k
+}
+
+lemma multiple_closed(total : Int, d : Int, factor : Int) where {
+  proof_require: is_multiple(total, d),
+  proof_require: 0 < factor,
+  proof_ensure: is_multiple(total * factor, d),
+} {
+  proof_assert total * factor == ((total / d) * factor) * d
+  proof_assert (total * factor) / d == (total / d) * factor
+}
+
+lemma common_den_next(ds : FixedArray[@natural.Nat], hi : Int, k : Int) where {
+  proof_require: 0 <= hi,
+  proof_require: hi < ds.length(),
+  proof_require: 0 < @natural.value(ds[hi]),
+  proof_require: common_den(ds, hi, k),
+  proof_ensure: common_den(ds, hi + 1, k * @natural.value(ds[hi])),
+} {
+  proof_assert is_multiple(k * @natural.value(ds[hi]), @natural.value(ds[hi]))
+  proof_assert ∀ j : Int, 0 <= j && j < hi → is_multiple(k * @natural.value(ds[hi]), @natural.value(ds[j]))
+}
+
+lemma weight_step(ds : FixedArray[@natural.Nat], k : Int, i : Int) where {
+  proof_require: 0 <= i,
+  proof_ensure: weight_sum(ds, k, i + 1) == weight_sum(ds, k, i) + scaled_weight(ds, k, i),
+} {}
+
+lemma exact_quotient(k : Int, d : Int, q : Int) where {
+  proof_require: is_multiple(k, d),
+  proof_require: (q - 1) * d < k,
+  proof_require: k <= q * d,
+  proof_ensure: q == k / d,
+} {
+  proof_assert k == (k / d) * d
+}
+
+pub predicate positive_prefix(ds : FixedArray[@natural.Nat], hi : Int) {
+  ∀ j : Int, 0 <= j && j < hi → 0 < @natural.value(ds[j])
+}
+
+pub fn clip_value(d : Int, cap : Int) -> Int { if d <= cap { d } else { cap } }
+
+pub predicate clipped(ds : FixedArray[@natural.Nat], keys : FixedArray[Int], cap : Int, hi : Int) {
+  ∀ j : Int, 0 <= j && j < hi →
+    keys[j] == clip_value(@natural.value(ds[j]), cap)
+}
+
+pub predicate validated_prefix(ds : FixedArray[@natural.Nat], keys : FixedArray[Int], cap : Int, k : Int) {
+  0 <= k && k <= ds.length() && positive_prefix(ds, k) && clipped(ds, keys, cap, k) &&
+  zero_or_complete(ds, k)
+}
+
+predicate zero_or_complete(ds : FixedArray[@natural.Nat], k : Int) {
+  k < ds.length() → @natural.value(ds[k]) == 0
+}

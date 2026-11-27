@@ -1,0 +1,51 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tonyfettes/2-visits/internal/density"
+
+import {
+  "tonyfettes/2-visits/natural",
+}
+
+// Values
+pub fn admissible_keys(FixedArray[Int32], Int32) -> Bool
+
+pub fn classifies_density(FixedArray[@natural.Nat], Bool) -> Bool
+
+pub fn clip_deadlines(FixedArray[@natural.Nat], FixedArray[Int32], Int32, FixedArray[@natural.Nat], @natural.Nat) -> Int32
+
+pub fn clip_value(Int32, Int32) -> Int32
+
+pub fn clipped(FixedArray[@natural.Nat], FixedArray[Int32], Int32, Int32) -> Bool
+
+pub fn common_den(FixedArray[@natural.Nat], Int32, Int32) -> Bool
+
+pub fn common_denominator(FixedArray[@natural.Nat], FixedArray[@natural.Nat], @natural.Nat) -> @natural.Nat
+
+pub fn fits_at_scale(FixedArray[@natural.Nat], FixedArray[Int32], @natural.Nat, FixedArray[@natural.Nat], @natural.Nat) -> Bool
+
+pub fn is_multiple(Int32, Int32) -> Bool
+
+pub fn key_weight_sum(FixedArray[Int32], Int32, Int32) -> Int32
+
+pub fn positive_prefix(FixedArray[@natural.Nat], Int32) -> Bool
+
+pub fn scaled_weight(FixedArray[@natural.Nat], Int32, Int32) -> Int32
+
+pub fn sum_terms((Int32) -> Int32, Int32, Int32) -> Int32
+
+pub fn unique_classification(FixedArray[@natural.Nat]) -> Unit
+
+pub fn valid_instance(FixedArray[@natural.Nat], FixedArray[Int32], Int32) -> Bool
+
+pub fn validated_prefix(FixedArray[@natural.Nat], FixedArray[Int32], Int32, Int32) -> Bool
+
+pub fn weight(FixedArray[Int32], Int32, Int32) -> Int32
+
+pub fn weight_sum(FixedArray[@natural.Nat], Int32, Int32) -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

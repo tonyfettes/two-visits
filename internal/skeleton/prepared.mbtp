@@ -1,0 +1,208 @@
+lemma row_rank(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], i : Int) where {
+  proof_require: layout_input(keys,jobs,rows,row_jobs),
+  proof_require: 0 <= i,
+  proof_require: i < rows.length(),
+  proof_ensure: 0 <= @order.rank(keys,row_jobs[i]),
+  proof_ensure: @order.rank(keys,row_jobs[i]) < rows.length(),
+} {
+  proof_assert ∃ j : Int, 0 <= j && j < rows.length() && row_jobs[i] == jobs[j]
+}
+
+lemma row_unique(row_jobs : FixedArray[Int], jobs : FixedArray[Int], r : Int, i : Int) where {
+  proof_require: row_permutation(jobs,row_jobs),
+  proof_require: 0 <= r,
+  proof_require: r < row_jobs.length(),
+  proof_require: 0 <= i,
+  proof_require: i < row_jobs.length(),
+  proof_require: row_jobs[r] == row_jobs[i],
+  proof_ensure: r == i,
+} { if r < i { proof_assert row_jobs[r] != row_jobs[i] } }
+
+lemma reserved_identity(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], sk : FixedArray[Int], i : Int) where {
+  proof_require: layout_complete(keys,jobs,rows,row_jobs,sk),
+  proof_require: 0 <= i,
+  proof_require: i < rows.length(),
+  proof_ensure: sk[rows[i]-1] == row_jobs[i],
+} {
+  at_row(rows,i)
+  proof_assert 0 <= rows[i]-1 && rows[i]-1 < sk.length()
+  proof_assert sk[rows[i]-1] == skeleton_id(jobs,rows,row_jobs,rows[i]-1)
+  proof_assert skeleton_id(jobs,rows,row_jobs,rows[i]-1) == row_jobs[i]
+}
+
+lemma reserved_occurrence(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], sk : FixedArray[Int], i : Int, t : Int) where {
+  proof_require: layout_complete(keys,jobs,rows,row_jobs,sk),
+  proof_require: 0 <= i,
+  proof_require: i < rows.length(),
+  proof_require: 0 <= t,
+  proof_require: t < sk.length(),
+  proof_require: sk[t] == row_jobs[i],
+  proof_ensure: t == rows[i]-1,
+} {
+  if reserved_now(rows,t) {
+    proof_assert 0 <= reserved_before(rows,t) && reserved_before(rows,t) < rows.length()
+    proof_assert row_jobs[reserved_before(rows,t)] == row_jobs[i]
+    proof_assert reserved_before(rows,t) == i
+  } else {
+    if t >= 2*rows.length() {
+      proof_assert rows.length() <= t/2 && t/2 < jobs.length()
+      proof_assert @order.rank(keys,row_jobs[i]) == t/2
+      row_rank(keys,jobs,rows,row_jobs,i)
+    }
+  }
+}
+
+lemma prepared_row(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], sk : FixedArray[Int], i : Int) where {
+  proof_require: layout_complete(keys,jobs,rows,row_jobs,sk),
+  proof_require: 0 <= i,
+  proof_require: i < rows.length(),
+  proof_ensure: @edf.reserved_once(sk,rows,i,row_jobs[i]),
+  proof_ensure: @edf.prepared_job(keys,sk,rows,row_jobs[i]),
+} {
+  reserved_identity(keys,jobs,rows,row_jobs,sk,i)
+  proof_assert same_reservations(sk,rows,row_jobs)
+  proof_assert ∀ t : Int, 0 <= t && t < sk.length() && sk[t] == row_jobs[i] → t == rows[i]-1
+  proof_assert ∀ j : Int, 0 <= j && j < rows.length() && sk[rows[j]-1] == row_jobs[i] → j == i
+  proof_assert @edf.reserved_once(sk,rows,i,row_jobs[i])
+}
+
+lemma half_index(t : Int, j : Int) where {
+  proof_require: 0 <= t,
+  proof_require: t / 2 == j,
+  proof_ensure: @edf.is_visit(t,2*j+1,2*j+2),
+} {
+  proof_assert 0 <= t % 2 && t % 2 < 2
+  proof_assert t == 2*j+t%2
+}
+
+lemma tail_occurrence(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], sk : FixedArray[Int], j : Int, t : Int) where {
+  proof_require: layout_complete(keys,jobs,rows,row_jobs,sk),
+  proof_require: rows.length() <= j,
+  proof_require: j < jobs.length(),
+  proof_require: 0 <= t,
+  proof_require: t < sk.length(),
+  proof_require: sk[t] == jobs[j],
+  proof_ensure: @edf.is_visit(t,2*j+1,2*j+2),
+} {
+  if reserved_now(rows,t) {
+    proof_assert 0 <= reserved_before(rows,t) && reserved_before(rows,t) < rows.length()
+    proof_assert row_jobs[reserved_before(rows,t)] == jobs[j]
+    proof_assert @order.rank(keys,row_jobs[reserved_before(rows,t)]) < rows.length()
+  } else {
+    if t >= 2*rows.length() {
+      proof_assert 0 <= t/2 && t/2 < jobs.length()
+      proof_assert @order.rank(keys,jobs[t/2]) == t/2
+      proof_assert t/2 == j
+      half_index(t,j)
+    } else {
+      rendered_at(keys,jobs,rows,row_jobs,sk,t)
+      proof_assert sk[t] == -1
+    }
+  }
+}
+
+lemma prepared_tail(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], sk : FixedArray[Int], j : Int) where {
+  proof_require: layout_complete(keys,jobs,rows,row_jobs,sk),
+  proof_require: rows.length() <= j,
+  proof_require: j < jobs.length(),
+  proof_ensure: @edf.prepared_job(keys,sk,rows,jobs[j]),
+} {
+  proof_assert !reserved_now(rows,2*j)
+  proof_assert !reserved_now(rows,2*j+1)
+  proof_assert 0 <= 2*j && 2*j+1 < sk.length()
+  rendered_at(keys,jobs,rows,row_jobs,sk,2*j)
+  rendered_at(keys,jobs,rows,row_jobs,sk,2*j+1)
+  proof_assert (2*j)/2 == j && (2*j+1)/2 == j
+  proof_assert skeleton_id(jobs,rows,row_jobs,2*j) == jobs[j]
+  proof_assert skeleton_id(jobs,rows,row_jobs,2*j+1) == jobs[j]
+  proof_assert sk[2*j] == jobs[j] && sk[2*j+1] == jobs[j]
+  proof_assert @edf.legal_pair(keys[jobs[j]],2*j+1,2*j+2)
+  proof_assert ∀ t : Int, 0 <= t && t < sk.length() && sk[t] == jobs[j] → @edf.is_visit(t,2*j+1,2*j+2)
+  proof_assert @edf.has_pair(keys,sk,jobs[j],2*j+1,2*j+2)
+  proof_assert @edf.job_has_pair(keys,sk,jobs[j])
+  proof_assert same_reservations(sk,rows,row_jobs)
+  proof_assert ∀ i : Int, 0 <= i && i < rows.length() → @order.rank(keys,row_jobs[i]) < rows.length()
+  proof_assert @edf.peeled_pair(keys,sk,rows,jobs[j])
+}
+
+lemma prepared_id(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], sk : FixedArray[Int], id : Int) where {
+  proof_require: layout_complete(keys,jobs,rows,row_jobs,sk),
+  proof_require: 0 <= id,
+  proof_require: id < keys.length(),
+  proof_ensure: @edf.prepared_job(keys,sk,rows,id),
+} {
+  proof_assert 0 <= @order.rank(keys,id) && @order.rank(keys,id) < jobs.length()
+  proof_assert jobs[@order.rank(keys,id)] == id
+  if @order.rank(keys,id) < rows.length() {
+    proof_assert ∃ i : Int, 0 <= i && i < rows.length() && row_jobs[i] == id
+  } else {
+    proof_assert @edf.prepared_job(keys,sk,rows,jobs[@order.rank(keys,id)])
+  }
+}
+
+fn reserved_horizon(rows : FixedArray[Int], t : Int) -> Int { if t <= 2*rows.length() { t } else { 2*rows.length() } }
+
+lemma free_count(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], sk : FixedArray[Int], u : Int) where {
+  proof_decrease: u,
+  proof_require: layout_complete(keys,jobs,rows,row_jobs,sk),
+  proof_require: 0 <= u,
+  proof_require: u <= sk.length(),
+  proof_ensure: @edf.free_before(sk,u) + reserved_before(rows,u) == reserved_horizon(rows,u),
+} {
+  if u > 0 {
+    free_count(keys,jobs,rows,row_jobs,sk,u-1)
+    step_count(rows,u-1)
+    rendered_at(keys,jobs,rows,row_jobs,sk,u-1)
+    if sk[u-1] < 0 {
+      proof_assert @edf.free_before(sk,u) == @edf.free_before(sk,u-1)+1
+    } else {
+      proof_assert @edf.free_before(sk,u) == @edf.free_before(sk,u-1)
+    }
+    if u > 2*rows.length() {
+      after_core(rows,u-1)
+      proof_assert 0 <= (u-1)/2 && (u-1)/2 < jobs.length()
+      proof_assert sk[u-1] == jobs[(u-1)/2]
+      proof_assert 0 <= sk[u-1]
+    } else {
+      if reserved_now(rows,u-1) {
+        proof_assert 0 <= reserved_before(rows,u-1) && reserved_before(rows,u-1) < rows.length()
+        proof_assert sk[u-1] == row_jobs[reserved_before(rows,u-1)]
+        proof_assert 0 <= sk[u-1]
+      } else {
+        proof_assert sk[u-1] == -1
+      }
+    }
+  }
+}
+
+lemma word_id_upper(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], sk : FixedArray[Int], t : Int) where {
+  proof_require: layout_complete(keys,jobs,rows,row_jobs,sk),
+  proof_require: 0 <= t,
+  proof_require: t < sk.length(),
+  proof_ensure: sk[t] < keys.length(),
+} {
+  if reserved_now(rows,t) {
+    proof_assert 0 <= reserved_before(rows,t) && reserved_before(rows,t) < rows.length()
+  } else {
+    if t >= 2*rows.length() { proof_assert 0 <= t/2 && t/2 < jobs.length() }
+  }
+}
+
+lemma complete_layout(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], sk : FixedArray[Int]) where {
+  proof_require: layout_complete(keys,jobs,rows,row_jobs,sk),
+  proof_ensure: @edf.prepared(keys,sk,rows),
+  proof_ensure: same_reservations(sk,rows,row_jobs),
+  proof_ensure: counts_slots(sk,rows),
+} {
+  proof_assert same_reservations(sk,rows,row_jobs)
+  proof_assert @edf.valid_rows(keys,sk,rows)
+  proof_assert reserved_before(rows,sk.length()) == rows.length()
+  proof_assert @edf.free_before(sk,sk.length()) + reserved_before(rows,sk.length()) == reserved_horizon(rows,sk.length())
+  proof_assert reserved_horizon(rows,sk.length()) == 2*rows.length()
+  proof_assert @edf.free_before(sk,sk.length()) == rows.length()
+  proof_assert ∀ id : Int, 0 <= id && id < keys.length() → @edf.prepared_job(keys,sk,rows,id)
+  proof_assert ∀ t : Int, 0 <= t && t < sk.length() → sk[t] < keys.length()
+  proof_assert ∀ u : Int, 0 <= u && u <= 2*rows.length() →
+    @edf.free_before(sk,u) + reserved_before(rows,u) == reserved_horizon(rows,u)
+  proof_assert counts_slots(sk,rows)
+}

@@ -1,0 +1,19 @@
+pub predicate eligible_prefix(ds : FixedArray[Int], jobs : FixedArray[Int], n : Int) {
+  @reservation.eligible_prefix(ds,jobs,n)
+}
+
+pub predicate reserved_suffix(ds : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], start : Int, n : Int) {
+  @reservation.reserved_suffix(ds,jobs,rows,start,n)
+}
+
+pub predicate stopped_peeling(keys : FixedArray[Int], jobs : FixedArray[Int], core : Int) {
+  @reservation.stopped_peeling(keys,jobs,core)
+}
+
+pub predicate canonical_suffix(ds : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], lo : Int) {
+  @reservation.canonical_suffix(ds,jobs,rows,lo)
+}
+
+pub predicate late_enough(keys : FixedArray[Int], jobs : FixedArray[Int], core : Int) {
+  ∀ i : Int, core <= i && i < jobs.length() → 2*i+1 <= keys[jobs[i]]
+}

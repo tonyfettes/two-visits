@@ -1,0 +1,17 @@
+import {
+  "tonyfettes/2-visits/internal/work",
+  "tonyfettes/2-visits/internal/ops",
+  "tonyfettes/2-visits/internal/original",
+  "tonyfettes/2-visits/internal/reservation",
+  "tonyfettes/2-visits/internal/allocate",
+  "tonyfettes/2-visits/internal/budget",
+  "tonyfettes/2-visits/internal/checker",
+  "tonyfettes/2-visits/internal/density",
+  "tonyfettes/2-visits/internal/edf",
+  "tonyfettes/2-visits/internal/eligibility",
+  "tonyfettes/2-visits/natural",
+  "tonyfettes/2-visits/internal/runs",
+  "tonyfettes/2-visits/internal/skeleton",
+}
+
+proof_enabled = true

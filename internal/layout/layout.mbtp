@@ -1,0 +1,393 @@
+lemma ordered_at(keys : FixedArray[Int], jobs : FixedArray[Int], i : Int, j : Int) where {
+  proof_require: @order.sorted_indices(keys,jobs),
+  proof_require: 0 <= i,
+  proof_require: i <= j,
+  proof_require: j < jobs.length(),
+  proof_ensure: keys[jobs[i]] <= keys[jobs[j]],
+} {}
+
+lemma copied_at(keys : FixedArray[Int], jobs : FixedArray[Int], ds : FixedArray[Int], lo : Int, n : Int, i : Int) where {
+  proof_require: copies_slice(keys,jobs,ds,lo,n),
+  proof_require: 0 <= i,
+  proof_require: i < n,
+  proof_ensure: ds[i] == keys[jobs[lo+i]],
+} {}
+
+lemma reserved_at(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], i : Int) where {
+  proof_require: @runs.reserved_suffix(keys,jobs,rows,0,rows.length()),
+  proof_require: 0 <= i,
+  proof_require: i < rows.length(),
+  proof_ensure: i+1 <= rows[i],
+  proof_ensure: rows[i] <= keys[jobs[i]],
+} {}
+
+lemma multiple_at(keys : FixedArray[Int], k : Int, i : Int) where {
+  proof_require: @density.admissible_keys(keys,k),
+  proof_require: 0 <= i,
+  proof_require: i < keys.length(),
+  proof_require: keys[i] < 2*keys.length(),
+  proof_ensure: @density.is_multiple(k,keys[i]),
+} {}
+
+lemma canonical_end(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], lo : Int, hi : Int) where {
+  proof_require: @runs.canonical_suffix(keys,jobs,rows,0),
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_ensure: keys[jobs[hi-1]] == rows[hi-1],
+} {
+  proof_assert @runs.ends_run(rows,hi)
+}
+
+lemma increasing(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], k : Int, lo : Int, hi : Int) where {
+  proof_require: @runs.planning_input(keys,jobs,rows,k),
+  proof_require: 0 <= lo,
+  proof_require: lo <= hi,
+  proof_require: hi <= rows.length(),
+  proof_ensure: @eligibility.prefix_weight(keys,jobs,k,lo) <= @eligibility.prefix_weight(keys,jobs,k,hi),
+} {}
+
+pub predicate copies_slice(keys : FixedArray[Int], jobs : FixedArray[Int], ds : FixedArray[Int], start : Int, hi : Int) {
+  @scatter.copies_slice(keys,jobs,ds,start,hi)
+}
+
+pub predicate same_slice_weight(keys : FixedArray[Int], jobs : FixedArray[Int], ds : FixedArray[Int], k : Int, lo : Int, n : Int) {
+  @heavy.weights(ds,k,n) == @eligibility.prefix_weight(keys,jobs,k,lo+n) - @eligibility.prefix_weight(keys,jobs,k,lo)
+}
+
+pub lemma subweights(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], ds : FixedArray[Int], k : Int, lo : Int, n : Int) where {
+  proof_decrease: n,
+  proof_require: @runs.planning_input(keys,jobs,rows,k),
+  proof_require: 0 <= lo,
+  proof_require: 0 <= n,
+  proof_require: lo+n <= rows.length(),
+  proof_require: copies_slice(keys,jobs,ds,lo,n),
+  proof_ensure: same_slice_weight(keys,jobs,ds,k,lo,n),
+} {
+  if n > 0 {
+    subweights(keys,jobs,rows,ds,k,lo,n-1)
+    ordered_at(keys,jobs,lo+n-1,rows.length()-1)
+    copied_at(keys,jobs,ds,lo,n,n-1)
+    proof_assert keys[jobs[rows.length()-1]] < 2*rows.length()-1
+    proof_assert keys[jobs[lo+n-1]] < 2*keys.length()
+    proof_assert @density.weight(keys,k,jobs[lo+n-1]) == k / keys[jobs[lo+n-1]]
+    proof_assert ds[n-1] == keys[jobs[lo+n-1]]
+    proof_assert @heavy.weights(ds,k,n) == @heavy.weights(ds,k,n-1) + k/ds[n-1]
+    proof_assert @eligibility.prefix_weight(keys,jobs,k,lo+n) == @eligibility.prefix_weight(keys,jobs,k,lo+n-1) + k/ds[n-1]
+  }
+}
+
+lemma slice_entry(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], ds : FixedArray[Int], k : Int, lo : Int, hi : Int, i : Int) where {
+  proof_require: @runs.planning_input(keys,jobs,rows,k),
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_require: ds.length() == hi-lo,
+  proof_require: copies_slice(keys,jobs,ds,lo,ds.length()),
+  proof_require: 0 <= i,
+  proof_require: i < ds.length(),
+  proof_ensure: rows[hi-1]-ds.length()+i+1 <= ds[i],
+  proof_ensure: ds[i] <= rows[hi-1],
+  proof_ensure: k == ds[i] * @heavy.weight(ds,k,i),
+} {
+  proof_assert lo <= lo+i && lo+i < hi
+  proof_assert ds[i] == keys[jobs[lo+i]]
+  proof_assert rows[hi-1]-(hi-lo)+i+1 == rows[lo+i]
+  proof_assert rows[lo+i] <= keys[jobs[lo+i]]
+  ordered_at(keys,jobs,lo+i,hi-1)
+  canonical_end(keys,jobs,rows,lo,hi)
+  ordered_at(keys,jobs,lo+i,rows.length()-1)
+  proof_assert keys[jobs[lo+i]] < 2*keys.length()
+  multiple_at(keys,k,jobs[lo+i])
+  proof_assert @heavy.weight(ds,k,i) == k / ds[i]
+}
+
+lemma sorted_copy(keys : FixedArray[Int], jobs : FixedArray[Int], ds : FixedArray[Int], lo : Int, i : Int, j : Int) where {
+  proof_require: @order.sorted_indices(keys,jobs),
+  proof_require: 0 <= lo,
+  proof_require: lo+ds.length() <= jobs.length(),
+  proof_require: copies_slice(keys,jobs,ds,lo,ds.length()),
+  proof_require: 0 <= i,
+  proof_require: i <= j,
+  proof_require: j < ds.length(),
+  proof_ensure: ds[i] <= ds[j],
+} {
+  proof_assert ds[i] == keys[jobs[lo+i]] && ds[j] == keys[jobs[lo+j]]
+  ordered_at(keys,jobs,lo+i,lo+j)
+}
+
+predicate sorted(ds : FixedArray[Int]) {
+  ∀ i : Int, ∀ j : Int, 0 <= i && i <= j && j < ds.length() → ds[i] <= ds[j]
+}
+
+lemma sorted_slice(keys : FixedArray[Int], jobs : FixedArray[Int], ds : FixedArray[Int], lo : Int) where {
+  proof_require: @order.sorted_indices(keys,jobs),
+  proof_require: 0 <= lo,
+  proof_require: lo+ds.length() <= jobs.length(),
+  proof_require: copies_slice(keys,jobs,ds,lo,ds.length()),
+  proof_ensure: sorted(ds),
+} {}
+
+pub predicate admitted_slice(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], ds : FixedArray[Int], k : Int, lo : Int, hi : Int) {
+  copies_slice(keys,jobs,ds,lo,ds.length()) && @runs.maximal_run(rows,lo,hi) && @heavy.admissible(ds,rows[hi-1],k)
+}
+
+pub lemma slice_admissible(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], ds : FixedArray[Int], k : Int, lo : Int, hi : Int) where {
+  proof_require: @runs.planning_input(keys,jobs,rows,k),
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_require: ds.length() == hi-lo,
+  proof_require: copies_slice(keys,jobs,ds,lo,ds.length()),
+  proof_ensure: admitted_slice(keys,jobs,rows,ds,k,lo,hi),
+} {
+  subweights(keys,jobs,rows,ds,k,lo,ds.length())
+  proof_assert @eligibility.prefix_weight(keys,jobs,k,0) == 0
+  increasing(keys,jobs,rows,k,0,lo)
+  proof_assert 0 <= @eligibility.prefix_weight(keys,jobs,k,lo)
+  increasing(keys,jobs,rows,k,hi,rows.length())
+  proof_assert same_slice_weight(keys,jobs,ds,k,lo,ds.length())
+  proof_assert @heavy.weights(ds,k,ds.length()) == @eligibility.prefix_weight(keys,jobs,k,hi) - @eligibility.prefix_weight(keys,jobs,k,lo)
+  proof_assert @eligibility.prefix_weight(keys,jobs,k,rows.length()) <= k
+  proof_assert @heavy.weights(ds,k,ds.length()) <= k
+  reserved_at(keys,jobs,rows,hi-1)
+  proof_assert hi-lo <= rows[hi-1]
+  proof_assert ∀ i : Int, 0 <= i && i < ds.length() → rows[hi-1]-ds.length()+i+1 <= ds[i]
+  proof_assert ∀ i : Int, 0 <= i && i < ds.length() → ds[i] <= rows[hi-1]
+  proof_assert ∀ i : Int, 0 <= i && i < ds.length() → k == ds[i] * @heavy.weight(ds,k,i)
+  proof_assert @order.sorted_indices(keys,jobs)
+  proof_assert lo+ds.length() <= jobs.length()
+  sorted_slice(keys,jobs,ds,lo)
+}
+
+pub predicate identity_slice(row_jobs : FixedArray[Int], jobs : FixedArray[Int], n : Int) {
+  @scatter.identity_slice(row_jobs,jobs,n)
+}
+
+pub predicate same_outside(row_jobs : FixedArray[Int], jobs : FixedArray[Int], lo : Int, hi : Int) {
+  @scatter.same_outside(row_jobs,jobs,lo,hi)
+}
+
+pub predicate scattered(row_jobs : FixedArray[Int], jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int, n : Int) {
+  @scatter.scattered(row_jobs,jobs,ranks,lo,n)
+}
+
+pub fn destination(lo : Int, ranks : FixedArray[Int], j : Int) -> Int {
+  @scatter.destination(lo,ranks,j)
+}
+
+pub predicate rank_table(ranks : FixedArray[Int]) {
+  @scatter.rank_table(ranks)
+}
+
+pub predicate relocated(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int) {
+  @scatter.relocated(jobs,row_jobs,ranks,lo)
+}
+
+pub predicate comes_from(jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int, d : Int) {
+  @scatter.comes_from(jobs,row_jobs,ranks,lo,d)
+}
+
+lemma distinct_jobs(keys : FixedArray[Int], jobs : FixedArray[Int], i : Int, j : Int) where {
+  proof_require: @order.positions(keys,jobs),
+  proof_require: 0 <= i,
+  proof_require: i < j,
+  proof_require: j < jobs.length(),
+  proof_ensure: jobs[i] != jobs[j],
+} {
+  proof_assert @order.rank(keys,jobs[i]) == i
+  proof_assert @order.rank(keys,jobs[j]) == j
+}
+
+pub lemma scatter_permutation(keys : FixedArray[Int], jobs : FixedArray[Int], row_jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int) where {
+  proof_require: @order.positions(keys,jobs),
+  proof_require: row_jobs.length() <= jobs.length(),
+  proof_require: rank_table(ranks),
+  proof_require: 0 <= lo,
+  proof_require: lo+ranks.length() <= row_jobs.length(),
+  proof_require: relocated(jobs,row_jobs,ranks,lo),
+  proof_ensure: @skeleton.row_permutation(jobs,row_jobs),
+} {
+  proof_assert @scatter.unique_jobs(jobs)
+  proof_assert @scatter.row_permutation(jobs,row_jobs)
+}
+
+lemma selected_rank(ds : FixedArray[Int], last : Int, k : Int, a : @heavy.Assignment, i : Int) where {
+  proof_require: @heavy.assignment_valid(ds,last,k,a),
+  proof_require: 0 <= i,
+  proof_require: i < ds.length(),
+  proof_ensure: 1 <= a.ranks[i],
+  proof_ensure: a.ranks[i] <= ds.length(),
+  proof_ensure: last-ds.length()+a.ranks[i] <= ds[i],
+} {}
+
+pub lemma relocated_fits(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], ds : FixedArray[Int], k : Int, lo : Int, hi : Int, a : @heavy.Assignment, j : Int) where {
+  proof_require: @runs.planning_input(keys,jobs,rows,k),
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_require: ds.length() == hi-lo,
+  proof_require: copies_slice(keys,jobs,ds,lo,ds.length()),
+  proof_require: @heavy.assignment_valid(ds,rows[hi-1],k,a),
+  proof_require: 0 <= j,
+  proof_require: j < rows.length(),
+  proof_ensure: rows[destination(lo,a.ranks,j)] <= keys[jobs[j]],
+} {
+  proof_assert a.ranks.length() == hi-lo
+  if lo <= j && j < hi {
+    proof_assert 0 <= j-lo && j-lo < ds.length()
+    selected_rank(ds,rows[hi-1],k,a,j-lo)
+    proof_assert ds[j-lo] == keys[jobs[j]]
+    proof_assert destination(lo,a.ranks,j) == lo+a.ranks[j-lo]-1
+    proof_assert lo <= destination(lo,a.ranks,j) && destination(lo,a.ranks,j) < hi
+    proof_assert rows[destination(lo,a.ranks,j)] == rows[hi-1] - ds.length() + a.ranks[j-lo]
+  } else {
+    proof_assert destination(lo,a.ranks,j) == j
+    proof_assert rows[j] <= keys[jobs[j]]
+  }
+}
+
+predicate fits_after_scatter(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], ranks : FixedArray[Int], lo : Int) {
+  ∀ j : Int, 0 <= j && j < rows.length() → rows[destination(lo,ranks,j)] <= keys[jobs[j]]
+}
+
+lemma fits_everywhere(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], ds : FixedArray[Int], k : Int, lo : Int, hi : Int, a : @heavy.Assignment) where {
+  proof_require: @runs.planning_input(keys,jobs,rows,k),
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_require: ds.length() == hi-lo,
+  proof_require: copies_slice(keys,jobs,ds,lo,ds.length()),
+  proof_require: @heavy.assignment_valid(ds,rows[hi-1],k,a),
+  proof_ensure: fits_after_scatter(keys,jobs,rows,a.ranks,lo),
+} {}
+
+predicate timely_at(keys : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], r : Int) {
+  0 <= row_jobs[r] && row_jobs[r] < keys.length() && rows[r] <= keys[row_jobs[r]]
+}
+
+lemma transported_at(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], ranks : FixedArray[Int], lo : Int, r : Int) where {
+  proof_require: @order.positions(keys,jobs),
+  proof_require: rows.length() <= jobs.length(),
+  proof_require: row_jobs.length() == rows.length(),
+  proof_require: comes_from(jobs,row_jobs,ranks,lo,r),
+  proof_require: fits_after_scatter(keys,jobs,rows,ranks,lo),
+  proof_ensure: timely_at(keys,rows,row_jobs,r),
+} {}
+
+pub predicate eligible_scatter(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], ds : FixedArray[Int], k : Int, lo : Int, hi : Int, a : @heavy.Assignment) {
+  @skeleton.eligible_layout(keys,rows,row_jobs) && @skeleton.row_permutation(jobs,row_jobs) &&
+  @heavy.assignment_valid(ds,rows[hi-1],k,a) && relocated(jobs,row_jobs,a.ranks,lo)
+}
+
+pub lemma complete_scatter(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], ds : FixedArray[Int], k : Int, lo : Int, hi : Int, a : @heavy.Assignment) where {
+  proof_require: @runs.planning_input(keys,jobs,rows,k),
+  proof_require: @runs.maximal_run(rows,lo,hi),
+  proof_require: ds.length() == hi-lo,
+  proof_require: copies_slice(keys,jobs,ds,lo,ds.length()),
+  proof_require: @heavy.assignment_valid(ds,rows[hi-1],k,a),
+  proof_require: rank_table(a.ranks),
+  proof_require: row_jobs.length() == rows.length(),
+  proof_require: relocated(jobs,row_jobs,a.ranks,lo),
+  proof_ensure: eligible_scatter(keys,jobs,rows,row_jobs,ds,k,lo,hi,a),
+} {
+  fits_everywhere(keys,jobs,rows,ds,k,lo,hi,a)
+  proof_assert lo+a.ranks.length() <= row_jobs.length()
+  scatter_permutation(keys,jobs,row_jobs,a.ranks,lo)
+  proof_assert ∀ r : Int, 0 <= r && r < row_jobs.length() → comes_from(jobs,row_jobs,a.ranks,lo,r)
+  proof_assert ∀ r : Int, 0 <= r && r < row_jobs.length() → timely_at(keys,rows,row_jobs,r)
+}
+
+predicate original_member(jobs : FixedArray[Int], row_jobs : FixedArray[Int], i : Int) {
+  (∃ j : Int, 0 <= j && j < row_jobs.length() && row_jobs[i] == jobs[j]) &&
+  (∃ j : Int, 0 <= j && j < row_jobs.length() && row_jobs[j] == jobs[i])
+}
+
+lemma original_at(jobs : FixedArray[Int], row_jobs : FixedArray[Int], i : Int) where {
+  proof_require: identity_slice(row_jobs,jobs,row_jobs.length()),
+  proof_require: 0 <= i,
+  proof_require: i < row_jobs.length(),
+  proof_ensure: original_member(jobs,row_jobs,i),
+} {
+  proof_assert row_jobs[i] == jobs[i]
+}
+
+lemma original_distinct(keys : FixedArray[Int], jobs : FixedArray[Int], row_jobs : FixedArray[Int], i : Int, j : Int) where {
+  proof_require: @order.positions(keys,jobs),
+  proof_require: row_jobs.length() <= jobs.length(),
+  proof_require: identity_slice(row_jobs,jobs,row_jobs.length()),
+  proof_require: 0 <= i,
+  proof_require: i < j,
+  proof_require: j < row_jobs.length(),
+  proof_ensure: row_jobs[i] != row_jobs[j],
+} {
+  distinct_jobs(keys,jobs,i,j)
+  proof_assert row_jobs[i] == jobs[i] && row_jobs[j] == jobs[j]
+}
+
+pub predicate original_layout(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int]) {
+  @skeleton.row_permutation(jobs,row_jobs) && @skeleton.eligible_layout(keys,rows,row_jobs)
+}
+
+pub lemma keep_original(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int]) where {
+  proof_require: @order.positions(keys,jobs),
+  proof_require: rows.length() <= jobs.length(),
+  proof_require: row_jobs.length() == rows.length(),
+  proof_require: identity_slice(row_jobs,jobs,row_jobs.length()),
+  proof_require: @runs.reserved_suffix(keys,jobs,rows,0,rows.length()),
+  proof_ensure: original_layout(keys,jobs,rows,row_jobs),
+} {
+  proof_assert ∀ i : Int, 0 <= i && i < row_jobs.length() → original_member(jobs,row_jobs,i)
+  proof_assert ∀ i : Int, ∀ j : Int, 0 <= i && i < j && j < row_jobs.length() → row_jobs[i] != row_jobs[j]
+  proof_assert @skeleton.row_permutation(jobs,row_jobs)
+  proof_assert ∀ i : Int, 0 <= i && i < rows.length() → timely_at(keys,rows,row_jobs,i)
+}
+
+pub predicate ready_for_calendar(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], k : Int) {
+  @runs.planning_input(keys,jobs,rows,k) && @skeleton.layout_input(keys,jobs,rows,row_jobs)
+}
+
+lemma calendar_row(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], i : Int) where {
+  proof_require: @runs.reserved_suffix(keys,jobs,rows,0,rows.length()),
+  proof_require: 0 <= i,
+  proof_require: i < rows.length(),
+  proof_ensure: 1 <= rows[i],
+  proof_ensure: rows[i] <= 2*rows.length(),
+} {
+  proof_assert i+1 <= rows[i]
+}
+
+lemma calendar_pair(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], i : Int, j : Int) where {
+  proof_require: @runs.canonical_suffix(keys,jobs,rows,0),
+  proof_require: 0 <= i,
+  proof_require: i < j,
+  proof_require: j < rows.length(),
+  proof_ensure: rows[i] < rows[j],
+} {
+  proof_assert rows[i]+(j-i) <= rows[j]
+}
+
+pub lemma assembled_layout(keys : FixedArray[Int], jobs : FixedArray[Int], rows : FixedArray[Int], row_jobs : FixedArray[Int], k : Int) where {
+  proof_require: @runs.planning_input(keys,jobs,rows,k),
+  proof_require: @runs.late_enough(keys,jobs,rows.length()),
+  proof_require: row_jobs.length() == rows.length(),
+  proof_require: @skeleton.row_permutation(jobs,row_jobs),
+  proof_require: @skeleton.eligible_layout(keys,rows,row_jobs),
+  proof_ensure: ready_for_calendar(keys,jobs,rows,row_jobs,k),
+} {
+  proof_assert @runs.reserved_suffix(keys,jobs,rows,0,rows.length())
+  proof_assert @runs.canonical_suffix(keys,jobs,rows,0)
+  proof_assert ∀ i : Int, 0 <= i && i < rows.length() → 1 <= rows[i] && rows[i] <= 2*rows.length()
+  proof_assert ∀ i : Int, ∀ j : Int, 0 <= i && i < j && j < rows.length() → rows[i] < rows[j]
+  proof_assert @skeleton.increasing_rows(rows)
+}
+
+
+pub predicate ranked_assignment(ds : FixedArray[Int], last : Int, k : Int, a : @heavy.Assignment) {
+  @heavy.assignment_valid(ds,last,k,a) && rank_table(a.ranks)
+}
+
+pub lemma assignment_ranks(ds : FixedArray[Int], last : Int, k : Int, a : @heavy.Assignment) where {
+  proof_require: @heavy.assignment_valid(ds,last,k,a),
+  proof_ensure: ranked_assignment(ds,last,k,a),
+} {}
+
+pub predicate valid_job_prefix(keys : FixedArray[Int], jobs : FixedArray[Int], n : Int) {
+  @order.positions(keys,jobs) && @scatter.valid_indices(keys,jobs,n)
+}
+
+pub lemma prefix_indices(keys : FixedArray[Int], jobs : FixedArray[Int], n : Int) where {
+  proof_require: @order.positions(keys,jobs),
+  proof_require: n <= jobs.length(),
+  proof_ensure: valid_job_prefix(keys,jobs,n),
+} {}
