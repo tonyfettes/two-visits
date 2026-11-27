@@ -158,6 +158,19 @@ predicate nonnegative_prefix(ds : FixedArray[Int],last : Int,k : Int,n : Int) {
   0 <= gap_sum(ds,last,n) && 0 <= gap_budget(ds,last,k,n) && 0 <= weights(ds,k,n)
 }
 
+// The final job of a nonempty prefix has index n-1 and deadline at most last.
+lemma last_prefix_gap(ds : FixedArray[Int], last : Int, k : Int, n : Int) where {
+  proof_require: admissible(ds,last,k),
+  proof_require: 0 < n,
+  proof_require: n <= ds.length(),
+  proof_ensure: ds[n-1] <= last,
+  proof_ensure: 0 <= last-ds[n-1],
+} {
+  proof_assert 0 <= n-1 && n-1 < ds.length()
+  proof_assert last-ds.length()+(n-1)+1 <= ds[n-1] &&
+    ds[n-1] <= last && k == ds[n-1]*weight(ds,k,n-1)
+}
+
 pub lemma nonnegative_gaps(ds : FixedArray[Int], last : Int, k : Int, i : Int) where {
   proof_decrease: i,
   proof_require: admissible(ds,last,k),
@@ -169,6 +182,8 @@ pub lemma nonnegative_gaps(ds : FixedArray[Int], last : Int, k : Int, i : Int) w
   proof_ensure: 0 <= weights(ds,k,i),
 } {
   if i > 0 {
+    proof_assert 0 <= i-1 && i-1 < ds.length()
+    last_prefix_gap(ds,last,k,i)
     nonnegative_gaps(ds,last,k,i-1)
     sum_steps(ds,last,k,i-1)
     budget_step(ds,last,k,i-1)
