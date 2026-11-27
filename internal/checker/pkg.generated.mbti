@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "tonyfettes/2-visits/internal/checker"
+package "tonyfettes/two-visits/internal/checker"
 
 // Values
 pub fn accepts(FixedArray[Int32], FixedArray[Int32]) -> Bool

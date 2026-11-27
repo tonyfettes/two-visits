@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "tonyfettes/2-visits/internal/tally"
+package "tonyfettes/two-visits/internal/tally"
 
 // Values
 pub fn count_if((Int32) -> Bool, Int32, Int32) -> Int32

@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "tonyfettes/2-visits/internal/budget"
+package "tonyfettes/two-visits/internal/budget"
 
 // Values
 pub fn all_run_bounds(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Unit

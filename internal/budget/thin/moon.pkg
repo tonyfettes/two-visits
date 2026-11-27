@@ -1,11 +1,11 @@
 import {
-  "tonyfettes/2-visits/internal/order",
-  "tonyfettes/2-visits/internal/budget/weight",
-  "tonyfettes/2-visits/internal/eligibility",
-  "tonyfettes/2-visits/internal/budget/demand",
-  "tonyfettes/2-visits/internal/budget/model",
-  "tonyfettes/2-visits/internal/runs",
-  "tonyfettes/2-visits/internal/capacity",
+  "tonyfettes/two-visits/internal/order",
+  "tonyfettes/two-visits/internal/budget/weight",
+  "tonyfettes/two-visits/internal/eligibility",
+  "tonyfettes/two-visits/internal/budget/demand",
+  "tonyfettes/two-visits/internal/budget/model",
+  "tonyfettes/two-visits/internal/runs",
+  "tonyfettes/two-visits/internal/capacity",
 }
 
 proof_enabled = true

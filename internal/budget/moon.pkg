@@ -1,10 +1,10 @@
 import {
-  "tonyfettes/2-visits/internal/budget/model",
-  "tonyfettes/2-visits/internal/budget/aggregate",
-  "tonyfettes/2-visits/internal/budget/thin",
-  "tonyfettes/2-visits/internal/budget/scatter",
-  "tonyfettes/2-visits/internal/runs",
-  "tonyfettes/2-visits/internal/layout",
+  "tonyfettes/two-visits/internal/budget/model",
+  "tonyfettes/two-visits/internal/budget/aggregate",
+  "tonyfettes/two-visits/internal/budget/thin",
+  "tonyfettes/two-visits/internal/budget/scatter",
+  "tonyfettes/two-visits/internal/runs",
+  "tonyfettes/two-visits/internal/layout",
 }
 
 proof_enabled = true

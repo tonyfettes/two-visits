@@ -1,4 +1,4 @@
-# 2-Visits
+# two-visits
 
 A MoonBit scheduler and machine-checked proof for the finite **2-Visits** problem. If the sum of the reciprocal deadlines is at most one, the scheduler constructs a valid calendar. The proof covers the executable scheduler, its arbitrary-precision arithmetic, and a linear bound on the number of arithmetic operations.
 

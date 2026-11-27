@@ -1,7 +1,7 @@
 import {
-  "tonyfettes/2-visits/internal/density",
-  "tonyfettes/2-visits/internal/edf",
-  "tonyfettes/2-visits/natural",
+  "tonyfettes/two-visits/internal/density",
+  "tonyfettes/two-visits/internal/edf",
+  "tonyfettes/two-visits/natural",
 }
 
 proof_enabled = true

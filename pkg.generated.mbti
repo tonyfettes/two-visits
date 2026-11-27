@@ -1,9 +1,9 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "tonyfettes/2-visits"
+package "tonyfettes/two-visits"
 
 import {
   "moonbitlang/core/debug",
-  "tonyfettes/2-visits/natural",
+  "tonyfettes/two-visits/natural",
 }
 
 // Values

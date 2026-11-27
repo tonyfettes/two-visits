@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "tonyfettes/2-visits/internal/budget/model"
+package "tonyfettes/two-visits/internal/budget/model"
 
 // Values
 pub fn block_weight(FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32) -> Int32

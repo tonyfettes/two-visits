@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "tonyfettes/2-visits/internal/budget/demand"
+package "tonyfettes/two-visits/internal/budget/demand"
 
 // Values
 pub fn clipped(Int32, Int32, Int32) -> Int32

@@ -1,11 +1,11 @@
 import {
-  "tonyfettes/2-visits/internal/blockproof/jobwitness",
-  "tonyfettes/2-visits/internal/blockproof/witness",
-  "tonyfettes/2-visits/internal/tally",
-  "tonyfettes/2-visits/internal/capacity",
-  "tonyfettes/2-visits/internal/heavy",
-  "tonyfettes/2-visits/internal/heavy/geometry",
-  "tonyfettes/2-visits/natural",
+  "tonyfettes/two-visits/internal/blockproof/jobwitness",
+  "tonyfettes/two-visits/internal/blockproof/witness",
+  "tonyfettes/two-visits/internal/tally",
+  "tonyfettes/two-visits/internal/capacity",
+  "tonyfettes/two-visits/internal/heavy",
+  "tonyfettes/two-visits/internal/heavy/geometry",
+  "tonyfettes/two-visits/natural",
 }
 
 proof_enabled = true

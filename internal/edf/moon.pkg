@@ -1,7 +1,7 @@
 import {
-  "tonyfettes/2-visits/internal/ops",
-  "tonyfettes/2-visits/natural",
-  "tonyfettes/2-visits/internal/order",
+  "tonyfettes/two-visits/internal/ops",
+  "tonyfettes/two-visits/natural",
+  "tonyfettes/two-visits/internal/order",
 }
 
 proof_enabled = true

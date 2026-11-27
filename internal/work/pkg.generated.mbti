@@ -1,8 +1,8 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "tonyfettes/2-visits/internal/work"
+package "tonyfettes/two-visits/internal/work"
 
 import {
-  "tonyfettes/2-visits/natural",
+  "tonyfettes/two-visits/natural",
 }
 
 // Values

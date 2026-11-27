@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "tonyfettes/2-visits/natural"
+package "tonyfettes/two-visits/natural"
 
 // Values
 pub fn add(Nat, Nat) -> Nat

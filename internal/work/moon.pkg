@@ -1,5 +1,5 @@
 import {
-  "tonyfettes/2-visits/natural",
+  "tonyfettes/two-visits/natural",
 }
 
 proof_enabled = true

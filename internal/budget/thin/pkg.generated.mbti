@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "tonyfettes/2-visits/internal/budget/thin"
+package "tonyfettes/two-visits/internal/budget/thin"
 
 // Values
 pub fn within_share(FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], FixedArray[Int32], Int32, Int32, Int32, Int32) -> Bool

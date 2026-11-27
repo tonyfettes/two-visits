@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "tonyfettes/2-visits/internal/blockproof/jobwitness"
+package "tonyfettes/two-visits/internal/blockproof/jobwitness"
 
 // Values
 pub fn allowed_choice(Int32, FixedArray[Int32], (Int32) -> Int32, Int32) -> Bool
