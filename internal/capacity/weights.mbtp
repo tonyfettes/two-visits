@@ -108,3 +108,37 @@ lemma negative_offset(h : Int, m : Int, u : Int, w : Int) where {
   proof_assert 0 <= (h+m-u-1)*w
   proof_assert (u-h-m)*w == -w-(h+m-u-1)*w
 }
+
+// Moving the cutoff from h+m to u reduces the surplus by the product of
+// the unreserved days and the share left to other blocks.
+lemma early_balance(h : Int, m : Int, den : Int, w : Int, u : Int) where {
+  proof_ensure: (u-h)*den+(h+m)*w-m*den+(h+m-u)*(den-w) == u*w,
+} {
+  proof_assert (h+m-u)*(den-w) == (h+m-u)*den - (h+m-u)*w
+  proof_assert (u-h)*den+(h+m-u)*den == m*den
+  proof_assert (h+m)*w-(h+m-u)*w == u*w
+}
+
+// Before the last reserved day, dates is the number of rows already used.
+predicate early_share(h : Int, m : Int, den : Int, w : Int, k : Int, u : Int, c : Int, dates : Int) {
+  u < h+m && 0 < den && w <= den && k*den < (h+m)*w-m*den+den && c <= k && dates == u-h →
+    (dates+c)*den < u*w+den
+}
+
+lemma charge_early_rows(h : Int, m : Int, den : Int, w : Int, k : Int, u : Int, c : Int, dates : Int) where {
+  proof_ensure: early_share(h,m,den,w,k,u,c,dates),
+} {
+  if u < h+m && 0 < den && w <= den && k*den < (h+m)*w-m*den+den && c <= k && dates == u-h {
+    product_nonnegative(h+m-u,den-w)
+    proof_assert 0 <= (h+m-u)*(den-w)
+    early_balance(h,m,den,w,u)
+    proof_assert (u-h)*den + (h+m)*w-m*den <= u*w
+    proof_assert replace_factor(dates,u-h,den)
+    proof_assert dates*den == (u-h)*den
+    proof_assert dates*den + (h+m)*w-m*den <= u*w
+    multiply_order(c,k,den)
+    proof_assert c*den < (h+m)*w-m*den+den
+    proof_assert dates*den+c*den < u*w+den
+    proof_assert (dates+c)*den == dates*den+c*den
+  }
+}

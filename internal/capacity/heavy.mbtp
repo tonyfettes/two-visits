@@ -283,10 +283,6 @@ lemma due_count_bound(h : Int, m : Int, large : Int, den : Int, w : Int, k : Int
 }
 
 pub predicate overlap_width(large : Int, k : Int) { large == 0 || 0 < k }
-// Equality in the arithmetic model substitutes the row count inside a product.
-#proof_import("int.Int")
-predicate equal_counts(a : Int, b : Int) = "(=)"
-
 lemma early_capacity(h : Int, m : Int, den : Int, w : Int, k : Int, u : Int, c : Int) where {
   proof_require: h < u,
   proof_require: u < h+m,
@@ -296,18 +292,8 @@ lemma early_capacity(h : Int, m : Int, den : Int, w : Int, k : Int, u : Int, c :
   proof_require: c <= k,
   proof_ensure: (reserved_count(h,m,u) + c)*den < u*w + den,
 } {
-  proof_assert 0 <= (h+m-u)*(den-w)
-  proof_assert (u-h)*den + (h+m)*w - m*den <= u*w
-  multiply_order(c,k,den)
   proof_assert reserved_count(h,m,u) == u-h
-  proof_assert (u-h+c)*den == (u-h)*den + c*den
-  proof_assert c*den <= k*den
-  proof_assert upper_strict(c*den,k*den,(h+m)*w-m*den+den)
-  proof_assert c*den < (h+m)*w-m*den+den
-  proof_assert (u-h)*den + c*den < u*w + den
-  proof_assert equal_counts(reserved_count(h,m,u),u-h)
-  proof_assert replace_total(reserved_count(h,m,u),u-h,c,den)
-  proof_assert (u-h+c)*den < u*w+den
+  proof_assert early_share(h,m,den,w,k,u,c,reserved_count(h,m,u))
 }
 
 lemma late_capacity(m : Int, last : Int, den : Int, w : Int, k : Int, v : Int, c : Int, charged_count : Int) where {
